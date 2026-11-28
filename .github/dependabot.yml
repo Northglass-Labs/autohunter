@@ -1,0 +1,99 @@
+# Weekly update pull requests, never merged automatically: a merge to main deploys production
+# (docs/DELIVERY.md), so a person merges each one after CI passes. Each package gets at most two a
+# week: its minor and patch updates together, and its major versions, which need reading. A release
+# must be three days old before it is proposed, so a bad or malicious publish has time to be caught
+# and withdrawn; security updates are not delayed. Vercel does not build these branches
+# (catcht/vercel.json); CI checks them. A held update is listed under `ignore` with the date it was
+# decided and why; docs/DELIVERY.md ("Held updates") says when to revisit each.
+version: 2
+
+updates:
+  - package-ecosystem: "npm"
+    directory: "/catcht"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+    ignore:
+      # 2026-11-28: postgres 4 rewrites the driver's pool, protocol and socket layers and lets the
+      # server type every parameter (dates written to timestamp columns, arrays, sql.array removed).
+      # Production reaches the database through Supabase's pooler, which CI's local database does
+      # not exercise, and the database has no backup yet. Move it in its own pull request after the
+      # backup and restore proof, with the upgrade guide's parameter check.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      # 2026-11-28: the app runs on Node 22 (.nvmrc, package.json engines, the Vercel project), so
+      # its Node types stay on 22. Move both together.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # 2026-11-28: TypeScript 7 has no classic compiler API (createProgram is gone), which Next's
+      # build-time type check and typescript-eslint (<6.1.0) need. TypeScript 6 is in use.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "npm"
+    directory: "/collector"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+    ignore:
+      # 2026-11-28: camoufox-js 0.13.0, the latest, accepts playwright-core <1.63.0 only. Lift this
+      # when camoufox-js accepts a newer one, or when the disabled legacy browser path is removed
+      # (ADR-024).
+      - dependency-name: "playwright-core"
+        versions: [">=1.63.0"]
+
+  - package-ecosystem: "npm"
+    directory: "/workers/ebay-account-deletion"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
