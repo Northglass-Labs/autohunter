@@ -17,32 +17,28 @@
     "test:e2e": "node scripts/run-e2e.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "0.12.4",
-    "@supabase/supabase-js": "2.112.2",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.2",
     "cheerio": "1.2.0",
-    "next": "16.4.5",
+    "next": "16.4.6",
     "postgres": "3.4.9",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "resend": "6.17.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "resend": "6.39.0",
     "server-only": "0.0.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.1",
-    "@tailwindcss/postcss": "^4.3.3",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.4.3",
-    "jsdom": "29.1.1",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^5",
-    "vitest": "4.1.12"
-  },
-  "overrides": {
-    "postcss": "8.5.26",
-    "sharp": "0.35.5"
+    "eslint": "^10",
+    "eslint-config-next": "16.4.6",
+    "jsdom": "31.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vitest": "5.1.1"
   }
 }
