@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "dependabot/**": false } }
+  "installCommand": "npm ci --ignore-scripts",
+  "git": { "deploymentEnabled": { "dependabot/**": false, "dependabot/**/.*": false, "dependabot/**/.*/**": false } }
 }

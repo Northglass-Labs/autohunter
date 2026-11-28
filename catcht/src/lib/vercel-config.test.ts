@@ -8,7 +8,13 @@
  * Vercel's documented rules for `git.deploymentEnabled`: patterns are minimatch globs, which Node's
  * `path.matchesGlob` reads the same way; a branch no pattern matches deploys; and a branch deploys when
  * any pattern it matches is `true`. `*` stops at a slash, and Dependabot's branch names have two or more
- * parts after "dependabot/", so the pattern needs `**`.
+ * parts after "dependabot/", so the pattern needs `**`. Like minimatch's, `**` skips a segment that
+ * starts with a dot (an action repository named `.github`, a dot directory), so two more patterns
+ * cover a dot segment at the end and in the middle. Dependabot's directories here have no dot
+ * segments of their own.
+ *
+ * `installCommand` pins Vercel's install to `npm ci --ignore-scripts`, so neither a dashboard
+ * setting nor an environment variable can turn it into one that runs install scripts.
  */
 import { readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
@@ -16,6 +22,7 @@ import { describe, expect, it } from "vitest";
 
 type VercelConfig = {
   $schema?: string;
+  installCommand?: string;
   git?: { deploymentEnabled?: boolean | Record<string, boolean> };
 };
 
@@ -39,6 +46,8 @@ describe("vercel.json", () => {
       "dependabot/npm_and_yarn/catcht/minor-and-patch-3f2a1b9c0d", // a grouped version update
       "dependabot/npm_and_yarn/workers/ebay-account-deletion/wrangler-4.170.0",
       "dependabot/github_actions/actions/setup-node-7.2.0",
+      "dependabot/github_actions/org/.github-1.2.0", // an action repository named .github
+      "dependabot/npm_and_yarn/.config/tool-1.0.0", // a dot directory in the middle
     ]) {
       expect(deploys(branch), branch).toBe(false);
     }
@@ -52,15 +61,17 @@ describe("vercel.json", () => {
       "maintenance/autohunter-backup-prerequisite-20261109",
       "dependabot", // only Dependabot's own prefix, with its slash, is skipped
       "dependabot-notes",
+      "chore/.dotted",
     ]) {
       expect(deploys(branch), branch).toBe(true);
     }
   });
 
-  it("turns off Dependabot branches and nothing else", () => {
+  it("turns off Dependabot branches, installs with scripts off, and changes nothing else", () => {
     expect(config).toEqual({
       $schema: "https://openapi.vercel.sh/vercel.json",
-      git: { deploymentEnabled: { "dependabot/**": false } },
+      installCommand: "npm ci --ignore-scripts",
+      git: { deploymentEnabled: { "dependabot/**": false, "dependabot/**/.*": false, "dependabot/**/.*/**": false } },
     });
   });
 });
