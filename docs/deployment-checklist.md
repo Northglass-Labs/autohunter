@@ -47,8 +47,9 @@ psql "$SUPABASE_OWNER_DATABASE_URL" -f supabase/provision-app-role.psql
 supabase db advisors
 ```
 
-- [ ] before any migration on a database that holds data: an encrypted logical dump, a byte
-  readback, and a disposable restore proof ([`DELIVERY.md`](DELIVERY.md))
+A verified backup is required before any migration on a database that holds data: an encrypted
+logical dump, a byte readback, and a disposable restore proof ([`DELIVERY.md`](DELIVERY.md)).
+
 - [x] use the least-privilege pooled application URL as `DATABASE_URL`
 - [x] set the Auth site URL to `https://autohunter.northglass.io`
 - [x] allow only intentional `/auth/confirm` redirect origins

@@ -10,79 +10,55 @@ and verifies production.
 **Done on the branch:**
 - Every dependency updated in all three packages, each release at least three days old (lockfiles
   rebuilt with `npm --before`). Web app: Next.js 16.4.6, React 19.3.1, Supabase clients, Resend
-  6.39, ESLint 10, TypeScript 6.0.3, Vitest 5.1.1, jsdom 31, Playwright 1.65.1; its `postcss`
-  and `sharp` overrides are gone. Collector: camoufox-js 0.13.0, playwright-core 1.62.1, a
-  `glob` `^14.0.6` override (camoufox-js declares glob but never imports it). Worker: wrangler
-  4.168.0, Vitest 5 and its Workers plugin.
+  6.39, ESLint 10, TypeScript 6.0.3, Vitest 5.1.1, Playwright 1.65.1; its `postcss` and `sharp`
+  overrides are gone, and the unused `jsdom` is removed. Collector: camoufox-js 0.13.0,
+  playwright-core 1.62.1, a `glob` `^14.0.6` override (camoufox-js declares glob but never imports
+  it). Worker: wrangler 4.168.0, Vitest 5 and its Workers plugin.
 - `npm audit` reports 0 vulnerabilities, full and production, in all three packages (before:
   web app 7 moderate, collector 3 moderate). This clears Dependabot alerts 34, 38 and 39.
-- Vercel: `catcht/vercel.json` stops builds of `dependabot/**` branches (Vercel had built pull
-  requests 41 and 42 as previews); each package's `.npmrc` turns install scripts off, so Vercel's
-  install no longer runs them with deployment variables present. The branch's own previews built
-  with scripts off. A live check on 2026-11-28 pushed two throwaway commits on top of the branch,
-  each adding a file under `catcht/`: the one on a neutral branch got a preview within seconds,
-  the one on `dependabot/npm_and_yarn/catcht/…` got none. Both branches were then deleted. (The
-  same commit pushed again under a new branch name gets no new deployment at all, so the check
-  needs distinct commits.)
-- CI: install scripts off and reviewed (`.github/install-scripts.json`), a zero-known-vulnerability
-  gate at every level with dated, directory-scoped, development-only exceptions (the withdrawn
-  `braces` exception is gone), the eBay Worker's checks, a daily audit workflow, and Dependabot
-  (weekly, grouped, three-day cooldown, no automatic merge). The workflow test now checks that
-  actions are pinned instead of naming the commits.
+- Sign-out: supabase-js 2.119 keeps the session cookie when Supabase Auth's logout call fails, so
+  Sign out, and the confirm route's sign-out of an unclaimed session, now fall back to a local
+  sign-out that clears it (`catcht/src/lib/supabase/sign-out.ts`).
+- Vercel: `catcht/vercel.json` stops builds of Dependabot's branches, including names with a dot
+  segment, and pins the install to `npm ci --ignore-scripts`; each package's `.npmrc` turns install
+  scripts off. Vercel had built pull requests 41 and 42 as previews. A live check on 2026-11-28
+  pushed two throwaway commits on top of the branch, each adding a file under `catcht/`: the one on
+  a neutral branch got a preview within seconds, the one on `dependabot/npm_and_yarn/catcht/…` got
+  none, and both branches were then deleted. The same commit pushed again under a new branch name
+  gets no new deployment at all, so the check needs distinct commits.
+- CI: install scripts off and reviewed (`.github/install-scripts.json`), every dependency from the
+  npm registry with an integrity hash, a zero-known-vulnerability gate at every level whose dated
+  exceptions can cover lint and test tools only (never a package the production build, a deploy
+  or the runtime reaches), the eBay Worker's checks, a daily audit workflow, push runs grouped per
+  commit so none is replaced, no npm cache in the job that holds the collector's secrets, every
+  workflow's actions pinned to full commits, and Dependabot (weekly, grouped, three-day cooldown,
+  no automatic merge).
 - Docs: `AGENTS.md` is the instruction source and `CLAUDE.md` imports it; `docs/DELIVERY.md`
-  (a merge deploys, instant rollback and its caveat, the backup every migration needs first, held
-  updates); ADR-028.
+  (a merge deploys, instant rollback and its caveat, the verified backup every migration needs
+  first, held updates); ADR-028.
 
 **Held, with dates and reasons in `docs/DELIVERY.md`:** postgres 4, `@types/node` 23 and later,
 TypeScript 7, collector `playwright-core` 1.63 and later, and the Supabase CLI 2.113.0 in CI.
 
-**Verified locally (Node 22.23.3, clean `npm ci`):** web app 206 unit tests, lint, `tsc`, and the
-production build; collector 131 tests and a camoufox-js load check; Worker `npm run check`; the gate
-tests (14); both gates in every package. CI's database and browser stories run in pull request 43.
+**Known test gaps (follow-ups):** the browser stories run against the Next.js development server,
+not the production build. The collector's tests did not load the legacy browser libraries; a test
+now loads camoufox-js and playwright-core, but nothing launches a browser.
+
+**Verified locally (Node 22.23.3, clean `npm ci`):** web app 214 unit tests, lint, `tsc`, and the
+production build; collector 134 tests; Worker `npm run check`; the gate tests (18); both gates in
+every package. CI's database and browser stories run in pull request 43.
 
 **Next (coordinator):** merge pull request 43 only with every check green, then confirm the
 production deployment of the merge commit, `/login` 200, unauthenticated `/api/collector/config`
 401, `/api/health/sources` 200, and that Dependabot closes alerts 34, 38 and 39. Run the new Audit
 workflow once by hand (GitHub can dispatch it only once it is on `main`) and check that Dependabot
-reports no error for the new `.github/dependabot.yml`. Rollback is
-Vercel's instant rollback to the deployment that served before the merge; promote again afterwards
-(`docs/DELIVERY.md`). Make the five CI checks required for `main` (a repository setting, the owner's).
+reports no error for the new `.github/dependabot.yml`. Rollback is Vercel's instant rollback to the
+deployment that served before the merge; promote again afterwards (`docs/DELIVERY.md`).
 
-### Pull request 39 (security hardening) after this update
-
-- **Rebase.** Not clean, so not attempted: against this branch it conflicts in thirteen files:
-  `.github/dependabot.yml`, `.github/scripts/audit-gate.mjs` and its tests,
-  `.github/workflows/ci.yml`, `collector/package.json`, `collector/package-lock.json`,
-  `collector/test/deploy.test.mjs`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `SECURITY.md`,
-  `docs/STATUS.md` and `docs/deployment-checklist.md` (against today's `main`, only the collector
-  manifest and lockfile). Resolve by keeping this
-  branch's dependency versions, zero-vulnerability gate, Dependabot policy and pinned-action test,
-  and re-adding its own additions on top: the audit-graph validation, `security.yml` (CodeQL and
-  dependency review), and the Worker's SBOM and attestation steps. It also names ADR-026 and
-  ADR-027, and pull request 40 names ADR-027 too: renumber one of them.
-- **Backup before its migration.** An encrypted logical dump, a byte readback, and a disposable
-  restore proof (`docs/DELIVERY.md`). Pull request 40 is the candidate tooling (below).
-- **New server secret.** `SUPABASE_SECRET_KEY` must exist in Vercel's Production environment
-  before the merge; the owner adds it without it passing through chat or logs.
-- **Migration.** `20261104001130_bind_preprovisioned_auth_identities` replaces only the body of the
-  `catcht.authorize_invited_user` hook and re-grants it; no table or row changes. Apply it through
-  the migration tooling before the merge, read back the function, grants, advisors and migration
-  entry, and give the file the version the hosted history records. The hosted history recorded
-  `restrict_append_only_runtime_access` as `20261102075813` while this repository's file is
-  `20261102030000`; reconcile that before any command-line push. Roll back with a roll-forward
-  migration that restores the previous body (from `20260810055000_autohunter_lease_intelligence`).
-- **Then:** bind the remaining unbound member to the identity the profile reserves, read back both
-  identities and conflicts, squash-merge, and verify the production deployment and logs.
-
-### Pull request 40 (portable backup candidate)
-
-Ready as source: a draft with no npm dependencies, its synthetic contracts and CI passed on
-2026-11-10, and it merges cleanly with `main`; against this branch only `docs/STATUS.md` conflicts
-(both add a section at the top). Not ready to produce a backup:
-the trusted runtime profile, the read-capable database role and its credential, the provider CA
-and its hash, the gateway's host key and tool proof, the encrypted store prefix, the receipt
-directory, the restore credential and drill target, and the frozen release checkout are all
-unresolved owner inputs, and no profile is installed.
+**Other open pull requests:** this update changes neither 39 nor 40. Pull request 39 needs a rebase
+onto it (thirteen files conflict: keep this branch's dependency versions, gates, Dependabot policy
+and pin test, then re-add its own additions), and its ADR numbers clash with pull request 40's.
+Their other prerequisites are kept in the operator's record.
 
 ## 2026-11-02: eBay callback source recovery and secret migration (complete)
 

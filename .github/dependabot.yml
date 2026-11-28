@@ -28,8 +28,8 @@ updates:
       # 2026-11-28: postgres 4 rewrites the driver's pool, protocol and socket layers and lets the
       # server type every parameter (dates written to timestamp columns, arrays, sql.array removed).
       # Production reaches the database through Supabase's pooler, which CI's local database does
-      # not exercise, and the database has no backup yet. Move it in its own pull request after the
-      # backup and restore proof, with the upgrade guide's parameter check.
+      # not exercise. Move it in its own pull request, with the upgrade guide's parameter check, a
+      # test through the pooler, and a verified backup first (docs/DELIVERY.md).
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
       # 2026-11-28: the app runs on Node 22 (.nvmrc, package.json engines, the Vercel project), so

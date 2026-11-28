@@ -2,6 +2,8 @@
 
 ## Unreleased — AutoHunter
 
+- Sign out ends the session even when Supabase Auth's logout call fails (a 5xx, a 429 or a
+  network error); with the updated Supabase client the session cookie would otherwise survive
 - updates every dependency: Next.js 16.4.6, React 19.3.1, the Supabase clients, Resend 6.39,
   ESLint 10, TypeScript 6 and Vitest 5 in the web app; camoufox-js 0.13 with a glob 14 override in
   the collector; the eBay Worker's tooling. All three packages audit at zero known

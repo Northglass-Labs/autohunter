@@ -35,11 +35,15 @@ After the merge, wait until the production deployment of the merge commit is rea
 
 Every other pushed branch gets a preview deployment, built with the project's Preview environment
 variables and behind Vercel's login. Dependabot's branches are the exception: `catcht/vercel.json`
-sets `git.deploymentEnabled` to `{ "dependabot/**": false }`, and
-`catcht/src/lib/vercel-config.test.ts` checks the rule against real branch names. A Dependabot
-branch carries third-party code nobody has reviewed yet, so it is never built with deployment
-secrets present; CI checks it instead. Vercel reads `vercel.json` from the pushed commit, so a
-Dependabot branch made from a `main` without the rule is still built until Dependabot rebases it.
+turns `git.deploymentEnabled` off for `dependabot/**`, and for `dependabot/**/.*` and
+`dependabot/**/.*/**` because minimatch's `**` skips a segment that starts with a dot (an action
+repository named `.github`). `catcht/src/lib/vercel-config.test.ts` checks the rules against real
+branch names. A Dependabot branch carries third-party code nobody has reviewed yet, so it is never
+built with deployment secrets present; CI checks it instead. Vercel reads `vercel.json` from the
+pushed commit, so a Dependabot branch made from a `main` without the rule is still built until
+Dependabot rebases it. `vercel.json` also pins Vercel's install to `npm ci --ignore-scripts`
+(`installCommand`), so neither a dashboard setting nor an environment variable can turn it into an
+install that runs scripts.
 To check the rule live, push two new throwaway commits, each changing a file under `catcht/`, one
 to a branch under `dependabot/` and one to a neutral branch: only the second gets a deployment.
 Then delete both branches. Vercel makes no new deployment for a commit it has already deployed, so
@@ -66,8 +70,7 @@ at its next run. Revert on `main` for those.
 
 ## Database changes need a backup first
 
-The hosted Supabase project keeps no downloadable backups on its plan, so AutoHunter takes its own
-before any migration or other risky database change. In order:
+A verified backup is required before any migration or other risky database change. In order:
 
 1. Take a logical dump of the production database: roles, schema and data, including the private
    `catcht` schema. Encrypt it before it leaves the machine that took it, and store it outside the
@@ -103,6 +106,13 @@ when a lockfile gains an install script that is not listed, when a listed one no
 or when a package's `.npmrc` stops turning scripts off. Before listing a new one, check that the
 package works without its script.
 
+The same check fails on any dependency that is not an npm registry package with an integrity hash:
+a git dependency is prepared, and a local folder linked, at install even with scripts off, and a
+tarball from any other address is not the registry's. Depend on registry releases only.
+
+The scheduled collector, which holds the collector's secrets, installs from the registry without
+restoring any npm cache another workflow wrote.
+
 ### Zero known vulnerabilities
 
 Both packages, and the Worker, must audit at zero known vulnerabilities, at every level, before a
@@ -113,7 +123,11 @@ deployment. A merge is a deployment, so CI enforces it on every pull request:
   exceptions in `.github/audit-allowlist.json`. An exception is for a development dependency with
   no fix yet. It names the package directory, the advisory and the package, says why it can wait,
   and expires at most 90 days ahead. An expired exception blocks again, and one whose advisory is
-  no longer reported fails until it is removed;
+  no longer reported fails until it is removed. No exception can cover a package that runs where
+  production secrets are: anything the lockfile shows reachable from a production dependency, from
+  the web app's build tools (`next`, `@tailwindcss/postcss`, `tailwindcss`, `postcss`,
+  `typescript`), or from any of the Worker's tools, which build and deploy it on the workstation
+  holding the Cloudflare credentials. Only lint and test tools can carry one;
 - `.github/workflows/audit.yml` runs both every day on `main`, because an advisory can be
   published against what is already deployed.
 
@@ -139,7 +153,7 @@ published code never imports either package. Remove the override when `camoufox-
 
 | Update | Held since | Why | Revisit |
 |---|---|---|---|
-| `postgres` 4 (web app) | 2026-11-28 | Version 4 rewrites the driver's pool, protocol and socket layers and lets the server type every parameter, which changes how dates and arrays are written. Production reaches the database through Supabase's pooler, which CI does not exercise, and no verified backup exists yet. | In its own pull request after the backup prerequisite, with the upgrade guide's parameter check and a test through the pooler |
+| `postgres` 4 (web app) | 2026-11-28 | Version 4 rewrites the driver's pool, protocol and socket layers and lets the server type every parameter, which changes how dates and arrays are written. Production reaches the database through Supabase's pooler, which CI does not exercise. | In its own pull request, with the upgrade guide's parameter check, a test through the pooler, and a verified backup first |
 | `@types/node` 23 and later (web app) | 2026-11-28 | The app runs on Node 22 (`.nvmrc`, `engines`, the Vercel project). | Together with moving the runtime to Node 24; Node 22 reaches end of life on 2027-04-30 |
 | TypeScript 7 (web app) | 2026-11-28 | TypeScript 7 has no classic compiler API (`createProgram` is gone), which Next's build-time type check and typescript-eslint (`<6.1.0`) need. TypeScript 6 is in use. | When Next and typescript-eslint support it |
 | `playwright-core` 1.63 and later (collector) | 2026-11-28 | `camoufox-js` 0.13.0 accepts `playwright-core` below 1.63.0 only. | When `camoufox-js` accepts a newer one, or the legacy path is removed |

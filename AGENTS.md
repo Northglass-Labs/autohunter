@@ -144,9 +144,11 @@ additional recipient.
 - A database migration needs a backup first: an encrypted logical dump, a byte readback, and a
   disposable restore proof, then the reviewed migration, then the merge.
 - Install scripts are off in every package (`.npmrc`, `npm ci --ignore-scripts`). A dependency
-  that gains one fails CI until it is reviewed in `.github/install-scripts.json`.
-- Every package audits at zero known vulnerabilities at any level. The only exceptions are dated,
-  development-only entries in `.github/audit-allowlist.json`.
+  that gains one fails CI until it is reviewed in `.github/install-scripts.json`, and every
+  dependency must be an npm registry release with an integrity hash.
+- Every package audits at zero known vulnerabilities at any level. The only exceptions are dated
+  entries in `.github/audit-allowlist.json` for lint and test tools; none may cover a package the
+  production build, a deploy or the runtime reaches.
 - Dependabot proposes grouped weekly updates after a three-day cooldown. A held update is an
   `ignore` rule in `.github/dependabot.yml` and a row in `docs/DELIVERY.md`, with its date and
   reason.

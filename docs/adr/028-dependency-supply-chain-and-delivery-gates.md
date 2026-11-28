@@ -23,15 +23,19 @@ builds every other pushed branch as a preview with the project's Preview environ
 
 ## Decision
 
-1. `catcht/vercel.json` turns Vercel deployments off for `dependabot/**` branches. Every other
-   branch keeps its preview and `main` keeps deploying. A test applies Vercel's documented
-   matching rules to real branch names.
-2. Each package directory's `.npmrc` sets `ignore-scripts=true`. Every package that declares an
-   install script is listed in `.github/install-scripts.json` with the reason it works without
-   it, and CI fails when the lockfiles and that list disagree.
-3. CI fails on a known vulnerability at any level. Production dependencies have no exceptions;
-   development dependencies may have dated, directory-scoped exceptions of at most 90 days, and
-   stale or malformed exceptions fail. A daily workflow runs the same audits on `main`.
+1. `catcht/vercel.json` turns Vercel deployments off for Dependabot's branches, including names
+   with a dot segment, which minimatch's `**` skips. Every other branch keeps its preview and
+   `main` keeps deploying. A test applies Vercel's documented matching rules to real branch names.
+2. Each package directory's `.npmrc` sets `ignore-scripts=true`, and `catcht/vercel.json` pins
+   Vercel's install to `npm ci --ignore-scripts`. Every package that declares an install script is
+   listed in `.github/install-scripts.json` with the reason it works without it, and CI fails when
+   the lockfiles and that list disagree, or when a dependency does not come from the npm registry
+   with an integrity hash.
+3. CI fails on a known vulnerability at any level. An exception is dated, directory-scoped and at
+   most 90 days long, stale or malformed exceptions fail, and none may cover a package that runs
+   where production secrets are: anything reachable from a production dependency, the web app's
+   build tools, or the Worker's build and deploy tools. A daily workflow runs the same audits on
+   `main`.
 4. Dependabot proposes grouped updates weekly after a three-day cooldown, never merges anything,
    and lists each held major with its date and reason. There is no automatic merge job, because
    a merge deploys.
@@ -45,7 +49,7 @@ builds every other pushed branch as a preview with the project's Preview environ
 - A dependency that starts to need its install script fails CI until someone reviews it, instead
   of breaking silently or running with secrets present.
 - A newly published advisory, even a moderate one in a development tool, blocks every pull
-  request until it is fixed or given a dated exception, and the daily audit reports it within a
-  day.
+  request until it is fixed or, for a lint or test tool only, given a dated exception, and the
+  daily audit reports it within a day.
 - Updates held for compatibility are visible in `.github/dependabot.yml` and `docs/DELIVERY.md`
   and must be revisited by their stated condition.

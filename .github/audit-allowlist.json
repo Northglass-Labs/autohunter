@@ -1,4 +1,4 @@
 {
-  "//": "Dated exceptions for .github/scripts/audit-gate.mjs, for development dependencies only (production dependencies are audited with no exceptions). An entry: { \"directory\": \"catcht\", \"id\": \"GHSA-xxxx-xxxx-xxxx\", \"package\": \"<the package the advisory is about>\", \"reason\": \"<why it cannot be fixed yet and why it can wait>\", \"expires\": \"YYYY-MM-DD\" }, at most 90 days away. An entry whose advisory is no longer reported fails the gate until it is removed. SECURITY.md and docs/DELIVERY.md.",
+  "//": "Dated exceptions for .github/scripts/audit-gate.mjs, for lint and test tools only: the gate refuses one for any package reachable from a production dependency or a build or deploy tool (BUILD_TIME_ROOTS in the script). An entry: { \"directory\": \"catcht\", \"id\": \"GHSA-xxxx-xxxx-xxxx\", \"package\": \"<the package the advisory is about>\", \"reason\": \"<why it cannot be fixed yet and why it can wait>\", \"expires\": \"YYYY-MM-DD\" }, at most 90 days away. An entry whose advisory is no longer reported fails the gate until it is removed. SECURITY.md and docs/DELIVERY.md.",
   "advisories": []
 }

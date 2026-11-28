@@ -201,7 +201,7 @@ and reports then wait for the collector to re-confirm each match under the new d
 - Provider states are recorded as `success`, `empty`, `unavailable`, `challenged`, or `failed`.
 - Both npm packages, and the eBay Worker, must audit at zero known vulnerabilities at any level
   before deployment. A merge deploys, so CI enforces this on every pull request; the only
-  exceptions are dated, development-only entries ([`SECURITY.md`](SECURITY.md)).
+  exceptions are dated entries for lint and test tools ([`SECURITY.md`](SECURITY.md)).
 - Dependency install scripts never run, on Vercel or anywhere else, and Vercel never builds
   Dependabot's branches with deployment secrets present ([`docs/DELIVERY.md`](docs/DELIVERY.md)).
 
