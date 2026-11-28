@@ -40,6 +40,10 @@ sets `git.deploymentEnabled` to `{ "dependabot/**": false }`, and
 branch carries third-party code nobody has reviewed yet, so it is never built with deployment
 secrets present; CI checks it instead. Vercel reads `vercel.json` from the pushed commit, so a
 Dependabot branch made from a `main` without the rule is still built until Dependabot rebases it.
+To check the rule live, push two new throwaway commits, each changing a file under `catcht/`, one
+to a branch under `dependabot/` and one to a neutral branch: only the second gets a deployment.
+Then delete both branches. Vercel makes no new deployment for a commit it has already deployed, so
+pushing an existing commit under a new name proves nothing.
 
 ## Rolling back
 

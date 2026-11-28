@@ -18,8 +18,12 @@ and verifies production.
   web app 7 moderate, collector 3 moderate). This clears Dependabot alerts 34, 38 and 39.
 - Vercel: `catcht/vercel.json` stops builds of `dependabot/**` branches (Vercel had built pull
   requests 41 and 42 as previews); each package's `.npmrc` turns install scripts off, so Vercel's
-  install no longer runs them with deployment variables present. The branch's own preview built
-  with scripts off.
+  install no longer runs them with deployment variables present. The branch's own previews built
+  with scripts off. A live check on 2026-11-28 pushed two throwaway commits on top of the branch,
+  each adding a file under `catcht/`: the one on a neutral branch got a preview within seconds,
+  the one on `dependabot/npm_and_yarn/catcht/…` got none. Both branches were then deleted. (The
+  same commit pushed again under a new branch name gets no new deployment at all, so the check
+  needs distinct commits.)
 - CI: install scripts off and reviewed (`.github/install-scripts.json`), a zero-known-vulnerability
   gate at every level with dated, directory-scoped, development-only exceptions (the withdrawn
   `braces` exception is gone), the eBay Worker's checks, a daily audit workflow, and Dependabot
@@ -38,7 +42,9 @@ tests (14); both gates in every package. CI's database and browser stories run i
 
 **Next (coordinator):** merge pull request 43 only with every check green, then confirm the
 production deployment of the merge commit, `/login` 200, unauthenticated `/api/collector/config`
-401, `/api/health/sources` 200, and that Dependabot closes alerts 34, 38 and 39. Rollback is
+401, `/api/health/sources` 200, and that Dependabot closes alerts 34, 38 and 39. Run the new Audit
+workflow once by hand (GitHub can dispatch it only once it is on `main`) and check that Dependabot
+reports no error for the new `.github/dependabot.yml`. Rollback is
 Vercel's instant rollback to the deployment that served before the merge; promote again afterwards
 (`docs/DELIVERY.md`). Make the five CI checks required for `main` (a repository setting, the owner's).
 

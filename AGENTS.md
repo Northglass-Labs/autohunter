@@ -186,6 +186,7 @@ it refuses them (`docs/STATUS.md`, 2026-11-02), CI's `database-and-e2e` job is t
 | `.github/scripts/install-scripts.mjs` | fails on an unreviewed install script |
 | `.github/dependabot.yml` | grouped weekly updates, cooldown, and held majors |
 | `docs/DELIVERY.md` | how a merge deploys, rollback, the backup prerequisite, held updates |
+| `docs/standalone.md` | full deployment and operations runbook for a separate installation |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current architecture decision |
 | `docs/adr/013-nhtsa-safety-evidence.md` | official safety-data boundary |
 | `docs/adr/014-production-cutover-and-scheduler-ownership.md` | production scheduler ownership |
