@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { normalizeEmail, safeNextPath } from "@/lib/auth-policy";
 import { claimUserProfile } from "@/lib/dal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { endSession } from "@/lib/supabase/sign-out";
 import { getCoreEnv } from "@/lib/env";
 
 export async function GET(request: NextRequest) {
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
           return NextResponse.redirect(new URL(next, appUrl));
         }
       }
-      await supabase.auth.signOut();
+      await endSession(supabase);
     }
   }
 
