@@ -1,8 +1,15 @@
 # AGENTS.md — AutoHunter
 
-Read `README.md`, `CLAUDE.md`, `docs/STATUS.md`, and ADR-012 before changing behavior. Keep
-`docs/STATUS.md` current while work is in progress; record significant architecture changes in a
-new ADR immediately.
+AutoHunter is a private, invite-only household vehicle-intelligence product at
+`autohunter.northglass.io`, endorsed exactly as **a Northglass Product**. It combines licensed used
+inventory, structured OEM lease programs, authorized lease notifications, package evidence, private
+decision queues, and deterministic reports (on each person's cadence, daily or every few days, when
+something new clears a search, otherwise a weekly check-in; ADR-021).
+
+This file is the instruction source for every agent; `CLAUDE.md` imports it. Read `README.md`,
+`docs/STATUS.md`, `docs/DELIVERY.md`, and ADR-012 before changing behavior. Keep `docs/STATUS.md`
+current while work is in progress; record significant architecture changes in a new ADR
+immediately.
 
 ## Product boundary
 
@@ -15,6 +22,49 @@ The `catcht` schema name is a migration compatibility detail. The original manua
 retired on 2026-10-11 (ADR-024).
 Public product copy, package names, sender copy, and deployment surfaces use **AutoHunter** and the
 exact endorsement **a Northglass Product**.
+
+## Runtime components
+
+### `collector/`
+
+Node 22 adapters sync opaque active searches, issue quota-bounded licensed requests, normalize
+offers, recheck hard filters, preserve per-search matches, record source health, ingest batches, and
+invoke due reports. Current adapters are MarketCheck inventory, Auto.dev inventory, MarketCheck OEM
+incentives, bounded NHTSA model-year safety enrichment, and a read-only GOG importer for the
+dedicated `AutoHunter/Lease Inputs` label.
+Leasehackr scheduled crawling is prohibited; authorized notifications and manual imports are the
+supported inputs. Camoufox is a disabled path left from the original manual-car monitor, which was
+retired on 2026-10-11 (ADR-024); its removal is scheduled.
+
+### `catcht/`
+
+Next.js 16 and React 19 use Supabase email-link identity with server-authorized invited profiles;
+only sessions an email link created are accepted (ADR-022).
+The browser cannot access the private `catcht` schema. Canonical listings are shared; saved searches,
+matches, decisions, digest/report runs, and resend state are owner-scoped. Resend delivers the same
+typed report contract represented in `/reports`; email decision links require a confirmation POST.
+
+### `workers/ebay-account-deletion/`
+
+The Cloudflare Worker that answers eBay's Marketplace Account Deletion callback for AutoHunter's
+eBay application (ADR-025). It stores nothing and is deployed by hand, never by a merge.
+
+## Product truth rules
+
+- `active_offer` means current and economically comparable.
+- `benchmark` means a completed deal useful for negotiation, never available inventory.
+- `market_signal` means relevant but economically incomplete research.
+- Equipment is confirmed only from provider detail/window-sticker-like evidence. Provider summary
+  text (headings, descriptions) and exact model-year rules may mark expected equipment; everything
+  else stays unknown. The ingest contract rejects confirmed evidence from any other source.
+- Audi adaptive cruise assist, Genesis HDA (any generation), Volvo Pilot Assist, Porsche InnoDrive,
+  VW Travel Assist, bare Nissan ProPILOT Assist, and BMW Active Driving Assistant Pro are hands-on
+  systems. Cadillac Super Cruise, BMW Highway Assistant, Ford/Lincoln BlueCruise, Nissan ProPILOT
+  Assist 2.x, and supported Rivian Enhanced Highway Assist can be hands-free only when explicitly
+  evidenced or precisely model-year expected.
+- Source failure, entitlement limits, and radius/query caps are visible states—not empty success.
+- NHTSA ratings are conservative model-group context. Model-year campaign counts never imply that a
+  specific VIN has an unrepaired recall; only the linked official VIN check establishes that.
 
 ## Non-negotiable correctness
 
@@ -69,16 +119,54 @@ exact endorsement **a Northglass Product**.
 - Primary collector variables are `AUTOHUNTER_*`; `CAR_HUNT_*` and `CATCHT_*` are temporary read
   fallbacks only.
 
+## Compatibility
+
+Preserve existing listing IDs, VIN correlation, decisions, and report history. The enthusiast
+searches were deleted by owner decision on 2026-10-11 (ADR-024).
+The `catcht` directory/schema names stay internal. Primary runtime variables and public surfaces use
+AutoHunter; old environment names remain read-only fallbacks during cutover.
+
+Production uses Vercel for the web app, Supabase for Auth/Postgres, a Northglass-verified sender,
+Cloudflare DNS, and one daily scheduler. Send one administrator test report before enabling any
+additional recipient.
+
+## Delivery and dependencies
+
+`docs/DELIVERY.md` is the procedure; ADR-028 is the decision.
+
+- A merge to `main` deploys production: Vercel builds `catcht/` from `main`. Merge only a pull
+  request whose CI checks all passed on its latest commit: `supply-chain`, `collector`, `web`,
+  `database-and-e2e`, and `worker`. Nothing merges itself.
+- Every other pushed branch gets a Vercel preview built with the Preview variables, except
+  Dependabot's (`catcht/vercel.json`).
+- Roll back with Vercel's instant rollback, then fix forward on `main`. After an instant rollback,
+  new deployments do not get the production domains until one is promoted.
+- A database migration needs a backup first: an encrypted logical dump, a byte readback, and a
+  disposable restore proof, then the reviewed migration, then the merge.
+- Install scripts are off in every package (`.npmrc`, `npm ci --ignore-scripts`). A dependency
+  that gains one fails CI until it is reviewed in `.github/install-scripts.json`, and every
+  dependency must be an npm registry release with an integrity hash.
+- Every package audits at zero known vulnerabilities at any level. The only exceptions are dated
+  entries in `.github/audit-allowlist.json` for lint and test tools; none may cover a package the
+  production build, a deploy or the runtime reaches.
+- Dependabot proposes grouped weekly updates after a three-day cooldown. A held update is an
+  `ignore` rule in `.github/dependabot.yml` and a row in `docs/DELIVERY.md`, with its date and
+  reason.
+
 ## Required checks
 
 ```bash
-(cd catcht && npm test && npm run test:db && npm run test:e2e && npm run lint && npm run build && npm audit --omit=dev)
-(cd collector && npm test && npm audit --omit=dev)
+(cd catcht && npm ci && npm test && npm run test:db && npm run test:e2e && npm run lint && npm run build && npm audit --omit=dev && node ../.github/scripts/audit-gate.mjs)
+(cd collector && npm ci && npm test && npm audit --omit=dev && node ../.github/scripts/audit-gate.mjs)
+(cd workers/ebay-account-deletion && npm ci && npm run check && npm audit --omit=dev && node ../../.github/scripts/audit-gate.mjs)
+node --test .github/scripts/audit-gate.test.mjs .github/scripts/install-scripts.test.mjs && node .github/scripts/install-scripts.mjs
 ```
 
 Use `npm run platform:health -- --config platform.example.json` only for a deliberate live no-write
 check. Database changes require a new Supabase migration and pgTAP coverage. Auth, ownership,
 reports, or protected routes require real Mailpit-backed Playwright coverage on desktop and mobile.
+`test:db` and `test:e2e` need a local Supabase stack whose ports the loopback guard accepts; where
+it refuses them (`docs/STATUS.md`, 2026-11-02), CI's `database-and-e2e` job is the verification.
 
 ## Key files
 
@@ -94,9 +182,17 @@ reports, or protected routes require real Mailpit-backed Playwright coverage on 
 | `catcht/src/components/autohunter-brand.tsx` | canonical live mark, wordmark, and endorsement lockup |
 | `catcht/public/brand/` | editable symbol, wordmark, lockup, app-icon, and favicon exports |
 | `catcht/e2e/auth-and-isolation.spec.ts` | desktop/mobile Auth and isolation stories |
+| `catcht/vercel.json` | keeps Dependabot's branches off Vercel |
+| `.github/workflows/ci.yml` | the release gate every pull request and `main` push must pass |
+| `.github/scripts/audit-gate.mjs` | zero-known-vulnerability gate and its dated exceptions |
+| `.github/scripts/install-scripts.mjs` | fails on an unreviewed install script |
+| `.github/dependabot.yml` | grouped weekly updates, cooldown, and held majors |
+| `docs/DELIVERY.md` | how a merge deploys, rollback, the backup prerequisite, held updates |
+| `docs/standalone.md` | full deployment and operations runbook for a separate installation |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current architecture decision |
 | `docs/adr/013-nhtsa-safety-evidence.md` | official safety-data boundary |
 | `docs/adr/014-production-cutover-and-scheduler-ownership.md` | production scheduler ownership |
+| `docs/adr/028-dependency-supply-chain-and-delivery-gates.md` | dependency and delivery gates |
 | `docs/STATUS.md` | verified state and next operation |
 
 <!-- BEGIN:nextjs-agent-rules -->

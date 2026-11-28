@@ -107,6 +107,10 @@ email addresses, roles, cookies, or Auth IDs.
 | `collector/platform.example.json` | portable source policy and example search definitions |
 | `workers/ebay-account-deletion/` | source-controlled Cloudflare callback required by the production eBay application |
 | `.github/workflows/collector.yml` | daily hosted collection with secret-store injection |
+| `.github/workflows/ci.yml` | the release gate: tests, lint, build, database/E2E, Worker, install-script, and audit checks |
+| `.github/workflows/audit.yml` | daily zero-vulnerability audit of all three packages on `main` |
+| `.github/dependabot.yml` | grouped weekly dependency updates with a three-day cooldown and dated holds |
+| `docs/DELIVERY.md` | how a merge deploys, how to roll back, the database backup prerequisite, held updates |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current product/source decision |
 | `docs/adr/013-nhtsa-safety-evidence.md` | bounded official safety-evidence decision |
 | `docs/adr/014-production-cutover-and-scheduler-ownership.md` | production scheduler and compatibility ownership |
@@ -125,14 +129,20 @@ nvm use
 
 (cd catcht && npm ci && npm test && npm run test:db && npm run test:e2e && npm run lint && npm run build)
 (cd collector && npm ci && npm test)
+(cd workers/ebay-account-deletion && npm ci && npm run check)
 ```
+
+Each package's `.npmrc` turns dependency install scripts off, so `npm ci` installs without running
+any; named scripts such as `npm test` still run.
 
 `npm run test:e2e` resets only this repository's local Supabase project, captures real magic-link
 emails in Mailpit, and runs the household-isolation stories in desktop Chromium and a Pixel-sized
 mobile viewport. It does not touch a linked hosted database.
 
-GitHub CI runs the unit, lint, build, dependency, clean-database pgTAP, and full desktop/mobile E2E
-gates on every `main` push and pull request. Every third-party action is pinned to an immutable
+GitHub CI runs the unit, lint, build, clean-database pgTAP, full desktop/mobile E2E, eBay Worker,
+install-script, and zero-vulnerability gates on every `main` push and pull request, and audits all
+three packages again every day. A merge to `main` deploys production, so CI is the release gate:
+see [`docs/DELIVERY.md`](docs/DELIVERY.md). Every third-party action is pinned to an immutable
 commit and checkout credentials are not persisted.
 
 ## Production setup
@@ -141,6 +151,8 @@ commit and checkout credentials are not persisted.
 2. Configure the invite-only before-user-created hook and the checked-in AutoHunter email templates,
    then require email confirmation (ADR-022).
 3. Deploy `catcht/` to Vercel with the variables in [`catcht/.env.example`](catcht/.env.example).
+   The canonical instance is connected to this repository, so every merge to `main` deploys it
+   ([`docs/DELIVERY.md`](docs/DELIVERY.md)).
 4. Verify `carhunt@northglass.io` (or another Northglass sender) with the configured mail provider.
 5. Map `autohunter.northglass.io`, set the exact Auth site/redirect URLs, and test one administrator
    magic link before enabling any additional digest recipient.
@@ -187,7 +199,11 @@ and reports then wait for the collector to re-confirm each match under the new d
 - Signed email actions open a confirmation page before mutation so link scanners cannot change a
   queue.
 - Provider states are recorded as `success`, `empty`, `unavailable`, `challenged`, or `failed`.
-- Both npm packages must audit at zero known vulnerabilities before deployment.
+- Both npm packages, and the eBay Worker, must audit at zero known vulnerabilities at any level
+  before deployment. A merge deploys, so CI enforces this on every pull request; the only
+  exceptions are dated entries for lint and test tools ([`SECURITY.md`](SECURITY.md)).
+- Dependency install scripts never run, on Vercel or anywhere else, and Vercel never builds
+  Dependabot's branches with deployment secrets present ([`docs/DELIVERY.md`](docs/DELIVERY.md)).
 
 Report suspected vulnerabilities privately according to [`SECURITY.md`](SECURITY.md).
 

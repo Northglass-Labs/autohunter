@@ -1,0 +1,162 @@
+# Delivery
+
+How a change reaches the canonical AutoHunter instance at `https://autohunter.northglass.io`, what
+checks it on the way, and how to undo it. [`standalone.md`](standalone.md) covers setting up a
+separate installation; ADR-028 records why delivery works this way.
+
+## What deploys what
+
+| Part | How it reaches production | How to undo it |
+|---|---|---|
+| Web app, `catcht/` | Vercel's Git integration: a push to `main` builds `catcht/` (the project's Root Directory) and deploys it to production. | Vercel instant rollback, then a revert on `main` ([Rolling back](#rolling-back)) |
+| Collector, `collector/` | Nothing is deployed: the scheduled workflow (`.github/workflows/collector.yml`) checks out `main` every day at 10:17 UTC and runs it. | A revert on `main`; the next run uses it |
+| Database, `catcht/supabase/migrations/` | Never by a merge. A reviewed migration is applied to the hosted project by hand, after the [backup prerequisite](#database-changes-need-a-backup-first). | A roll-forward migration, or a restore of the verified backup |
+| eBay deletion Worker, `workers/ebay-account-deletion/` | Never by a merge: `wrangler deploy` from a workstation after `npm run check` ([its README](../workers/ebay-account-deletion/README.md)). | `wrangler rollback` |
+
+## Merging to main deploys
+
+Every merge to `main` reaches production within minutes; the web app has no separate release step.
+So:
+
+- Merge only a pull request whose checks all passed on its latest commit: `supply-chain`,
+  `collector`, `web`, `database-and-e2e` and `worker` (`.github/workflows/ci.yml`).
+- Nothing merges itself, Dependabot's updates included.
+- Code that needs a database change merges only after its migration has been applied, or when it
+  works with and without the migration ([below](#database-changes-need-a-backup-first)).
+- A build that fails on Vercel leaves the last good deployment serving production.
+
+After the merge, wait until the production deployment of the merge commit is ready, then check:
+
+- `/login` answers 200;
+- `/api/collector/config` without credentials answers 401;
+- `/api/health/sources` answers 200. A 503 "degraded" means a source is stale or failing; read
+  source health before blaming the deployment;
+- Vercel shows no new runtime errors for the deployment.
+
+Every other pushed branch gets a preview deployment, built with the project's Preview environment
+variables and behind Vercel's login. Dependabot's branches are the exception: `catcht/vercel.json`
+turns `git.deploymentEnabled` off for `dependabot/**`, and for `dependabot/**/.*` and
+`dependabot/**/.*/**` because minimatch's `**` skips a segment that starts with a dot (an action
+repository named `.github`). `catcht/src/lib/vercel-config.test.ts` checks the rules against real
+branch names. A Dependabot branch carries third-party code nobody has reviewed yet, so it is never
+built with deployment secrets present; CI checks it instead. Vercel reads `vercel.json` from the
+pushed commit, so a Dependabot branch made from a `main` without the rule is still built until
+Dependabot rebases it. `vercel.json` also pins Vercel's install to `npm ci --ignore-scripts`
+(`installCommand`), so neither a dashboard setting nor an environment variable can turn it into an
+install that runs scripts.
+To check the rule live, push two new throwaway commits, each changing a file under `catcht/`, one
+to a branch under `dependabot/` and one to a neutral branch: only the second gets a deployment.
+Then delete both branches. Vercel makes no new deployment for a commit it has already deployed, so
+pushing an existing commit under a new name proves nothing.
+
+## Rolling back
+
+The web app:
+
+1. **Instant rollback.** Roll production back to the previous production deployment (Vercel's
+   Instant Rollback, or `vercel rollback <deployment>`). It re-points the production domains
+   without rebuilding and takes effect in seconds. On Vercel's Hobby plan it reaches only the
+   production deployment immediately before the current one.
+2. **Mind the caveat.** After an instant rollback, Vercel stops assigning the production domains to
+   new production deployments. Later merges to `main` still build, but they do not go live until a
+   deployment is promoted (`vercel promote <deployment>` or the dashboard), which also turns
+   automatic assignment back on.
+3. **Fix forward.** Revert the change on `main` through a pull request and CI, wait for its
+   production deployment, then promote it and run the checks above.
+
+An instant rollback changes only which build serves the web app. It does not undo a database
+migration or a data change, and it does not change the collector, which runs whatever `main` holds
+at its next run. Revert on `main` for those.
+
+## Database changes need a backup first
+
+A verified backup is required before any migration or other risky database change. In order:
+
+1. Take a logical dump of the production database: roles, schema and data, including the private
+   `catcht` schema. Encrypt it before it leaves the machine that took it, and store it outside the
+   provider.
+2. Read the stored bytes back and check them against the hash recorded when the dump was taken.
+3. Restore the dump into a disposable database and check it: the migration history matches
+   production, every `catcht` table is there with its row count, and the application role has its
+   expected grants.
+4. Apply the reviewed migration through the Supabase migration tooling, then read back the
+   migration entry, the objects and grants it changed, and the security advisors.
+5. Merge the code that needs it, and check production as above.
+
+Never push the development `supabase/config.toml` to the hosted project: it would also overwrite
+settings the hosted project keeps on purpose. Change a hosted setting one property at a time.
+
+To undo a migration, write a roll-forward migration and review it the same way. Restoring the dump
+is the last resort: it loses every write made since the dump.
+
+## Dependencies
+
+### Install scripts are off
+
+Each package directory (`catcht/`, `collector/` and `workers/ebay-account-deletion/`) has an
+`.npmrc` with `ignore-scripts=true`, so no dependency's install script runs anywhere: not in
+Vercel's install, which runs with the deployment's environment variables present; not in CI; not
+in the scheduled collector; not on a workstation. Named scripts such as `npm run build` and
+`npm test` still run. No package here has pre- or post-scripts, which the setting would also skip.
+
+`.github/install-scripts.json` lists every package that declares an install script in each
+lockfile, and why skipping it is safe: today `fsevents` (macOS only) in the web app, and `esbuild`,
+`workerd` and `fsevents` in the Worker's tooling. `.github/scripts/install-scripts.mjs` fails CI
+when a lockfile gains an install script that is not listed, when a listed one no longer has one,
+or when a package's `.npmrc` stops turning scripts off. Before listing a new one, check that the
+package works without its script.
+
+The same check fails on any dependency that is not an npm registry package with an integrity hash:
+a git dependency is prepared, and a local folder linked, at install even with scripts off, and a
+tarball from any other address is not the registry's. Depend on registry releases only.
+
+The scheduled collector, which holds the collector's secrets, installs from the registry without
+restoring any npm cache another workflow wrote.
+
+### Zero known vulnerabilities
+
+Both packages, and the Worker, must audit at zero known vulnerabilities, at every level, before a
+deployment. A merge is a deployment, so CI enforces it on every pull request:
+
+- `npm audit --omit=dev` fails on any advisory in production dependencies, with no exceptions;
+- `.github/scripts/audit-gate.mjs` fails on any advisory in the whole tree, outside the dated
+  exceptions in `.github/audit-allowlist.json`. An exception is for a development dependency with
+  no fix yet. It names the package directory, the advisory and the package, says why it can wait,
+  and expires at most 90 days ahead. An expired exception blocks again, and one whose advisory is
+  no longer reported fails until it is removed. No exception can cover a package that runs where
+  production secrets are: anything the lockfile shows reachable from a production dependency, from
+  the web app's build tools (`next`, `@tailwindcss/postcss`, `tailwindcss`, `postcss`,
+  `typescript`), or from any of the Worker's tools, which build and deploy it on the workstation
+  holding the Cloudflare credentials. Only lint and test tools can carry one;
+- `.github/workflows/audit.yml` runs both every day on `main`, because an advisory can be
+  published against what is already deployed.
+
+### Dependabot
+
+`.github/dependabot.yml` proposes updates weekly for each package and for the workflows' Actions:
+minor and patch updates in one group, major versions in another. A release must be three days old
+before it is proposed; security updates are not delayed. Nothing merges itself. Vercel does not
+build these branches, so CI is their only check: read the release notes of every major version
+before merging.
+
+Every action is pinned to a full commit with its version in a comment, the same commit in every
+workflow (`collector/test/deploy.test.mjs`); Dependabot moves pins and comments together.
+
+### Overrides
+
+The collector overrides `glob` to `^14.0.6`. `camoufox-js` 0.13.0, the latest, still asks for
+`glob` 13, which carries GHSA-3g3m-2fjr-6pw4 and, through `minimatch` 10, GHSA-g3hv-75wg-m249. Its
+published code never imports either package. Remove the override when `camoufox-js` moves to
+`glob` 14 or the legacy browser path is removed (ADR-024). The web app has no overrides.
+
+### Held updates
+
+| Update | Held since | Why | Revisit |
+|---|---|---|---|
+| `postgres` 4 (web app) | 2026-11-28 | Version 4 rewrites the driver's pool, protocol and socket layers and lets the server type every parameter, which changes how dates and arrays are written. Production reaches the database through Supabase's pooler, which CI does not exercise. | In its own pull request, with the upgrade guide's parameter check, a test through the pooler, and a verified backup first |
+| `@types/node` 23 and later (web app) | 2026-11-28 | The app runs on Node 22 (`.nvmrc`, `engines`, the Vercel project). | Together with moving the runtime to Node 24; Node 22 reaches end of life on 2027-04-30 |
+| TypeScript 7 (web app) | 2026-11-28 | TypeScript 7 has no classic compiler API (`createProgram` is gone), which Next's build-time type check and typescript-eslint (`<6.1.0`) need. TypeScript 6 is in use. | When Next and typescript-eslint support it |
+| `playwright-core` 1.63 and later (collector) | 2026-11-28 | `camoufox-js` 0.13.0 accepts `playwright-core` below 1.63.0 only. | When `camoufox-js` accepts a newer one, or the legacy path is removed |
+| Supabase CLI 2.113.0 (CI) | 2026-11-28 | 2.117.0 published the local stack's ports on every interface, which `catcht/scripts/local-supabase.mjs` refuses by design; 3.x is a new major. | On a branch whose `database-and-e2e` run proves the loopback guard still passes |
+
+`.github/dependabot.yml` holds the first four as `ignore` rules with the same dates and reasons.

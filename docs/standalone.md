@@ -92,6 +92,9 @@ vercel link
 vercel deploy --prod
 ```
 
+The canonical Northglass instance is instead connected to the repository: every merge to `main`
+deploys it, and [`DELIVERY.md`](DELIVERY.md) covers releasing and rolling back.
+
 Map the production domain only after the deployment is ready. Anonymous `/` should redirect to
 `/login`; `/api/collector/config`, `/api/ingest`, and `/api/cron/digest` should reject missing or
 incorrect server credentials.
@@ -188,7 +191,9 @@ The complete gate is [`deployment-checklist.md`](deployment-checklist.md).
 ## 10. Backups and limits
 
 Supabase is the durable source of truth. Enable tier-appropriate backups and test a logical restore
-into a separate project. Collector state is disposable. Keep credential backups in the credential
+into a separate project; on a plan without downloadable backups, take the encrypted logical dump,
+byte readback and disposable restore proof in [`DELIVERY.md`](DELIVERY.md) before every migration.
+Collector state is disposable. Keep credential backups in the credential
 provider, not database dumps or the repository.
 
 AutoHunter currently provides a private invited-user product, not open signup, billing, a public

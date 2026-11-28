@@ -1,5 +1,14 @@
 name: CI
 
+# Every pull request, and every push to main. A merge to main deploys production (Vercel builds
+# catcht/ from main), so these jobs are the release gate (docs/DELIVERY.md): unit tests, lint,
+# build, the real-database and browser stories, the Worker's checks, and two dependency gates. No
+# install script runs and none may appear unreviewed (.github/install-scripts.json), and no known
+# vulnerability at any level passes, outside dated development-only exceptions
+# (.github/audit-allowlist.json). Read-only token, no secrets, every action pinned to a full
+# commit. Nothing here merges or deploys. Vercel does not build Dependabot's branches
+# (catcht/vercel.json), so for a dependency update these jobs are the only build.
+
 on:
   push:
     branches: [main]
@@ -8,11 +17,30 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request makes its older run moot, so that one is stopped. On main each
+# commit's run is the record that what deployed passed. GitHub replaces a run waiting in the same
+# group even without cancel-in-progress, so each push to main gets a group of its own commit.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.ref) || format('ci-{0}', github.sha) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  supply-chain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Gate tests
+        run: node --test .github/scripts/audit-gate.test.mjs .github/scripts/install-scripts.test.mjs
+      # Reads the lockfiles and .npmrc files only; installs nothing.
+      - name: Install scripts are off and every one is reviewed
+        run: node .github/scripts/install-scripts.mjs
+
   collector:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -23,21 +51,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: collector/package-lock.json
-      - run: npm ci
+      # .npmrc already skips install scripts; the flag keeps this run the same if it goes.
+      - run: npm ci --ignore-scripts
       - run: npm test
-      - run: node --test ../.github/scripts/audit-gate.test.mjs
-      # Production dependencies: no exceptions. Full audit: documented, expiring exceptions only.
-      - run: npm audit --omit=dev --audit-level=high
+      # Production dependencies: any advisory at any level fails, with no exceptions.
+      - run: npm audit --omit=dev
+      # Everything: any advisory fails, outside dated development-only exceptions.
       - run: node ../.github/scripts/audit-gate.mjs
 
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
     defaults:
       run:
         working-directory: catcht
@@ -45,16 +76,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: catcht/package-lock.json
-      - run: npm ci
+      # .npmrc already skips install scripts, as it does for Vercel's install; the flag keeps this
+      # run the same if it goes.
+      - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run lint
       - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev
       - run: node ../.github/scripts/audit-gate.mjs
 
   database-and-e2e:
@@ -67,15 +100,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: catcht/package-lock.json
-      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
+          # Held at 2.113.0 (2026-11-28): CLI 2.117.0 published the local stack's ports on every
+          # interface, which scripts/local-supabase.mjs refuses by design (docs/STATUS.md,
+          # 2026-11-02), and 3.x is a new major. Move it on a branch whose run proves the
+          # loopback guard still passes (docs/DELIVERY.md, "Held updates").
           version: 2.113.0
       - run: npm ci --ignore-scripts
       - run: ./node_modules/.bin/playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm run test:db
+
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: workers/ebay-account-deletion
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: workers/ebay-account-deletion/package-lock.json
+      - run: npm ci --ignore-scripts
+      # Generated types, tsc, the Workers tests and a dry-run bundle; it never deploys.
+      - run: npm run check
+      - run: npm audit --omit=dev
+      - run: node ../../.github/scripts/audit-gate.mjs

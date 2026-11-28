@@ -1,5 +1,65 @@
 # AutoHunter status
 
+## 2026-11-28: full dependency update and delivery hardening (pull request 43, in review)
+
+**Objective (owner, 2026-11-27):** "merge and improve overall and get it to prod, needs full
+update." Pull request 43 (`chore/full-update`) is that update. It has no database migration.
+Nothing was merged, deployed, or run against the production database; the coordinator merges it
+and verifies production.
+
+**Done on the branch:**
+- Every dependency updated in all three packages, each release at least three days old (lockfiles
+  rebuilt with `npm --before`). Web app: Next.js 16.4.6, React 19.3.1, Supabase clients, Resend
+  6.39, ESLint 10, TypeScript 6.0.3, Vitest 5.1.1, Playwright 1.65.1; its `postcss` and `sharp`
+  overrides are gone, and the unused `jsdom` is removed. Collector: camoufox-js 0.13.0,
+  playwright-core 1.62.1, a `glob` `^14.0.6` override (camoufox-js declares glob but never imports
+  it). Worker: wrangler 4.168.0, Vitest 5 and its Workers plugin.
+- `npm audit` reports 0 vulnerabilities, full and production, in all three packages (before:
+  web app 7 moderate, collector 3 moderate). This clears Dependabot alerts 34, 38 and 39.
+- Sign-out: supabase-js 2.119 keeps the session cookie when Supabase Auth's logout call fails, so
+  Sign out, and the confirm route's sign-out of an unclaimed session, now fall back to a local
+  sign-out that clears it (`catcht/src/lib/supabase/sign-out.ts`).
+- Vercel: `catcht/vercel.json` stops builds of Dependabot's branches, including names with a dot
+  segment, and pins the install to `npm ci --ignore-scripts`; each package's `.npmrc` turns install
+  scripts off. Vercel had built pull requests 41 and 42 as previews. A live check on 2026-11-28
+  pushed two throwaway commits on top of the branch, each adding a file under `catcht/`: the one on
+  a neutral branch got a preview within seconds, the one on `dependabot/npm_and_yarn/catcht/…` got
+  none, and both branches were then deleted. The same commit pushed again under a new branch name
+  gets no new deployment at all, so the check needs distinct commits.
+- CI: install scripts off and reviewed (`.github/install-scripts.json`), every dependency from the
+  npm registry with an integrity hash, a zero-known-vulnerability gate at every level whose dated
+  exceptions can cover lint and test tools only (never a package the production build, a deploy
+  or the runtime reaches), the eBay Worker's checks, a daily audit workflow, push runs grouped per
+  commit so none is replaced, no npm cache in the job that holds the collector's secrets, every
+  workflow's actions pinned to full commits, and Dependabot (weekly, grouped, three-day cooldown,
+  no automatic merge).
+- Docs: `AGENTS.md` is the instruction source and `CLAUDE.md` imports it; `docs/DELIVERY.md`
+  (a merge deploys, instant rollback and its caveat, the verified backup every migration needs
+  first, held updates); ADR-028.
+
+**Held, with dates and reasons in `docs/DELIVERY.md`:** postgres 4, `@types/node` 23 and later,
+TypeScript 7, collector `playwright-core` 1.63 and later, and the Supabase CLI 2.113.0 in CI.
+
+**Known test gaps (follow-ups):** the browser stories run against the Next.js development server,
+not the production build. The collector's tests did not load the legacy browser libraries; a test
+now loads camoufox-js and playwright-core, but nothing launches a browser.
+
+**Verified locally (Node 22.23.3, clean `npm ci`):** web app 214 unit tests, lint, `tsc`, and the
+production build; collector 134 tests; Worker `npm run check`; the gate tests (18); both gates in
+every package. CI's database and browser stories run in pull request 43.
+
+**Next (coordinator):** merge pull request 43 only with every check green, then confirm the
+production deployment of the merge commit, `/login` 200, unauthenticated `/api/collector/config`
+401, `/api/health/sources` 200, and that Dependabot closes alerts 34, 38 and 39. Run the new Audit
+workflow once by hand (GitHub can dispatch it only once it is on `main`) and check that Dependabot
+reports no error for the new `.github/dependabot.yml`. Rollback is Vercel's instant rollback to the
+deployment that served before the merge; promote again afterwards (`docs/DELIVERY.md`).
+
+**Other open pull requests:** this update changes neither 39 nor 40. Pull request 39 needs a rebase
+onto it (thirteen files conflict: keep this branch's dependency versions, gates, Dependabot policy
+and pin test, then re-add its own additions), and its ADR numbers clash with pull request 40's.
+Their other prerequisites are kept in the operator's record.
+
 ## 2026-11-02: eBay callback source recovery and secret migration (complete)
 
 - Live Cloudflare readback recovered the provider-only

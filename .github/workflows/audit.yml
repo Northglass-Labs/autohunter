@@ -1,0 +1,40 @@
+name: Audit
+
+# Daily on main, and on demand: CI's zero-vulnerability gate for all three packages. An advisory
+# can be published against what main already runs without any commit, and only the next pull
+# request would otherwise notice, so this finds it within a day. GitHub emails a failed scheduled
+# run to whoever last changed the cron line. It reads the lockfiles only: nothing is installed,
+# and no dependency code runs (docs/DELIVERY.md).
+
+on:
+  schedule:
+    # 11:41 UTC: after the scheduled collector's 10:17 start, off the hour.
+    - cron: "41 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [catcht, collector, workers/ebay-account-deletion]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Production dependencies: any advisory at any level fails, with no exceptions.
+      - run: npm audit --omit=dev
+      # Everything: any advisory fails, outside dated development-only exceptions, and so does an
+      # exception that has expired, gone stale or runs more than 90 days.
+      - run: node "$GITHUB_WORKSPACE/.github/scripts/audit-gate.mjs"

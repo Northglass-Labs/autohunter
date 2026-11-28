@@ -1,10 +1,4 @@
 {
-  "advisories": [
-    {
-      "id": "GHSA-vfj7-8cjw-p6xm",
-      "package": "braces",
-      "reason": "no patched braces release exists (every version through 3.0.3 is affected); reached only through eslint-config-next's lint plugin (fast-glob, micromatch), a development dependency",
-      "expires": "2026-12-31"
-    }
-  ]
+  "//": "Dated exceptions for .github/scripts/audit-gate.mjs, for lint and test tools only: the gate refuses one for any package reachable from a production dependency or a build or deploy tool (BUILD_TIME_ROOTS in the script). An entry: { \"directory\": \"catcht\", \"id\": \"GHSA-xxxx-xxxx-xxxx\", \"package\": \"<the package the advisory is about>\", \"reason\": \"<why it cannot be fixed yet and why it can wait>\", \"expires\": \"YYYY-MM-DD\" }, at most 90 days away. An entry whose advisory is no longer reported fails the gate until it is removed. SECURITY.md and docs/DELIVERY.md.",
+  "advisories": []
 }

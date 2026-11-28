@@ -14,6 +14,7 @@ import {
 import { requireUser } from "@/lib/auth";
 import { normalizeEmail } from "@/lib/auth-policy";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { endSession } from "@/lib/supabase/sign-out";
 import { isReportFrequency, REPORT_FREQUENCIES, reportSettingsFor } from "@/lib/report-settings";
 import {
   dispositionInputSchema,
@@ -125,7 +126,6 @@ export async function setSavedSearchOwnerAction(formData: FormData) {
 }
 
 export async function signOutAction() {
-  const supabase = await createSupabaseServerClient();
-  await supabase.auth.signOut();
+  await endSession(await createSupabaseServerClient());
   redirect("/login");
 }

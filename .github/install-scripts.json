@@ -1,0 +1,14 @@
+{
+  "//": "Every package that declares an install script in each lockfile, and why skipping it is safe. Each package directory's .npmrc sets ignore-scripts=true, so none of these scripts runs anywhere: not in Vercel's install (Production or Preview variables present), not in CI, not in the scheduled collector. A package that gains an install script, or one listed here that no longer has one, fails .github/scripts/install-scripts.mjs in CI. Before adding one, check that the package works without its script (docs/DELIVERY.md).",
+  "lockfiles": {
+    "catcht/package-lock.json": {
+      "fsevents": "macOS file watching, optional for development tools and Playwright; never installed on Linux, where Vercel and CI run. npm flags it for its binding.gyp, but it ships a prebuilt fsevents.node that loads and watches with scripts off"
+    },
+    "collector/package-lock.json": {},
+    "workers/ebay-account-deletion/package-lock.json": {
+      "esbuild": "development only; its script checks the binary, which npm installs from an optional platform package (wrangler's bundling and the dry-run deploy pass with scripts off)",
+      "fsevents": "macOS file watching for development tools; never installed on Linux",
+      "workerd": "development only; its script checks the runtime binary, which npm installs from an optional platform package (the Workers tests pass with scripts off)"
+    }
+  }
+}
