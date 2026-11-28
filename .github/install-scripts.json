@@ -5,9 +5,7 @@
       "fsevents": "macOS file watching, optional for tools and Playwright; never installed on Linux, where Vercel and CI run",
       "unrs-resolver": "ESLint import resolution (development only). Its script only checks the native binding, which npm installs from an optional platform package; lint passes in CI with scripts off, and the production build does not lint"
     },
-    "collector/package-lock.json": {
-      "better-sqlite3": "native build for camoufox-js's WebGL sample database, imported only on demand by the disabled legacy browser path (ADR-024); the scheduled collector has always installed with scripts off"
-    },
+    "collector/package-lock.json": {},
     "workers/ebay-account-deletion/package-lock.json": {
       "esbuild": "development only; its script checks the binary, which npm installs from an optional platform package (wrangler's bundling and the dry-run deploy pass with scripts off)",
       "fsevents": "macOS file watching for development tools; never installed on Linux",
