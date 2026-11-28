@@ -1,14 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+
+const workflowsDirectory = new URL("../../.github/workflows/", import.meta.url);
+
+/** Every workflow file, so a new one is checked without being named here. */
+async function allWorkflows() {
+  const names = (await readdir(workflowsDirectory)).filter((name) => /\.ya?ml$/.test(name)).sort();
+  return Promise.all(names.map(async (name) => ({ name, text: await readFile(new URL(name, workflowsDirectory), "utf8") })));
+}
 
 test("scheduler templates collect daily while the app owns the digest cooldown", async () => {
-  const [launchd, systemd, github, ci, audit] = await Promise.all([
+  const [launchd, systemd, github] = await Promise.all([
     readFile(new URL("../deploy/launchd/io.northglass.autohunter.collector.plist.example", import.meta.url), "utf8"),
     readFile(new URL("../deploy/systemd/autohunter-collector.timer.example", import.meta.url), "utf8"),
-    readFile(new URL("../../.github/workflows/collector.yml", import.meta.url), "utf8"),
-    readFile(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8"),
-    readFile(new URL("../../.github/workflows/audit.yml", import.meta.url), "utf8"),
+    readFile(new URL("collector.yml", workflowsDirectory), "utf8"),
   ]);
 
   assert.match(launchd, /<key>StartInterval<\/key>\s*<integer>86400<\/integer>/);
@@ -44,7 +50,25 @@ test("scheduler templates collect daily while the app owns the digest cooldown",
   assert.ok(github.indexOf("npm ci --ignore-scripts") < github.indexOf("AUTOHUNTER_APP_URL:"));
   assert.doesNotMatch(github, /(?:printenv|env\s*$|set -x|--body)/m);
 
-  assertPinnedActions([github, ci, audit]);
+  // The job holds the collector's secrets, so it restores no cache another workflow could have
+  // written: it installs from the registry, checked against the lockfile.
+  assert.doesNotMatch(github, /^\s*cache(?:-dependency-path)?:/m);
+  assert.doesNotMatch(github, /uses: actions\/cache/);
+});
+
+test("every workflow pins every action to a full commit", async () => {
+  const workflows = await allWorkflows();
+  assert.ok(workflows.some(({ name }) => name === "ci.yml") && workflows.some(({ name }) => name === "collector.yml"));
+  assertPinnedActions(workflows.map(({ text }) => text));
+});
+
+test("CI never cancels or replaces a run on main", async () => {
+  const ci = await readFile(new URL("ci.yml", workflowsDirectory), "utf8");
+  // GitHub replaces a run waiting in the same concurrency group even without cancel-in-progress,
+  // so two quick merges could leave a deployed commit with no run. Each push gets a group of its
+  // own commit; a pull request's newer push still cancels its older run.
+  assert.match(ci, /^\s*group: \$\{\{ github\.event_name == 'pull_request' && format\('ci-pr-\{0\}', github\.ref\) \|\| format\('ci-\{0\}', github\.sha\) \}\}\s*$/m);
+  assert.match(ci, /^\s*cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\s*$/m);
 });
 
 test("the pinned-action check refuses a tag, a missing version and two commits for one action", () => {

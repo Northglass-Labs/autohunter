@@ -18,9 +18,10 @@ permissions:
   contents: read
 
 # A newer push to a pull request makes its older run moot, so that one is stopped. On main each
-# commit's run is the record that what deployed passed, so a run already going is never stopped.
+# commit's run is the record that what deployed passed. GitHub replaces a run waiting in the same
+# group even without cancel-in-progress, so each push to main gets a group of its own commit.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.ref) || format('ci-{0}', github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
