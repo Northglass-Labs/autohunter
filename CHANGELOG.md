@@ -2,6 +2,17 @@
 
 ## Unreleased — AutoHunter
 
+- updates every dependency: Next.js 16.4.6, React 19.3.1, the Supabase clients, Resend 6.39,
+  ESLint 10, TypeScript 6 and Vitest 5 in the web app; camoufox-js 0.13 with a glob 14 override in
+  the collector; the eBay Worker's tooling. All three packages audit at zero known
+  vulnerabilities; postgres 4, TypeScript 7 and Node types past 22 are held with dated reasons
+- Vercel no longer builds Dependabot's branches, and no dependency install script runs in Vercel's
+  install, CI, the collector or on a workstation (ADR-028)
+- CI fails on a known vulnerability at any level, on an unreviewed install script, and on the eBay
+  Worker's own checks; a daily audit runs on `main`; Dependabot proposes grouped weekly updates
+  after a three-day cooldown and never merges anything
+- documents delivery: a merge to `main` deploys, instant rollback and its caveat, and the verified
+  backup every database migration needs first (`docs/DELIVERY.md`)
 - retires the manual-car hunt (ADR-024):
   - the photo check, the Photo pending view, the Enthusiast lane and profile, and the Manual
     transmission option are gone;

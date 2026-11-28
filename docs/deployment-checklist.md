@@ -1,7 +1,9 @@
 # AutoHunter deployment checklist
 
 This is the release gate for an invite-only AutoHunter installation. The detailed runbook is
-[`standalone.md`](standalone.md).
+[`standalone.md`](standalone.md). Changes to the canonical instance follow
+[`DELIVERY.md`](DELIVERY.md): a merge to `main` deploys it, and a database migration needs a
+verified backup first.
 
 ## Accounts and credentials
 
@@ -23,9 +25,13 @@ git clone https://github.com/Northglass-Labs/autohunter.git
 cd autohunter
 nvm use
 
-(cd catcht && npm ci && npm test && npm run test:db && npm run test:e2e && npm run lint && npm run build && npm audit --omit=dev)
-(cd collector && npm ci && npm test && npm audit --omit=dev)
+(cd catcht && npm ci && npm test && npm run test:db && npm run test:e2e && npm run lint && npm run build && npm audit)
+(cd collector && npm ci && npm test && npm audit)
+(cd workers/ebay-account-deletion && npm ci && npm run check && npm audit)
 ```
+
+Every `npm audit` must report zero vulnerabilities. Each package's `.npmrc` keeps dependency
+install scripts off.
 
 `test:e2e` resets only the local Supabase stack configured in `catcht/`. It must never point at the
 hosted production project.
@@ -41,6 +47,8 @@ psql "$SUPABASE_OWNER_DATABASE_URL" -f supabase/provision-app-role.psql
 supabase db advisors
 ```
 
+- [ ] before any migration on a database that holds data: an encrypted logical dump, a byte
+  readback, and a disposable restore proof ([`DELIVERY.md`](DELIVERY.md))
 - [x] use the least-privilege pooled application URL as `DATABASE_URL`
 - [x] set the Auth site URL to `https://autohunter.northglass.io`
 - [x] allow only intentional `/auth/confirm` redirect origins
