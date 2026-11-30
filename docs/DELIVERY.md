@@ -46,18 +46,26 @@ match.
    gh secret set AUTOHUNTER_APP_URL --env collector -R Northglass-Labs/autohunter
    ```
 
-   Repeat for the other four.
-3. Run the collector once on `main` (`gh workflow run collector.yml --ref main -R Northglass-Labs/autohunter`,
-   which collects without sending email by default). Check that it passes.
-4. Delete the five repository-level secrets:
+   Repeat for the other four. Then check that all five names are listed:
+   `gh secret list --env collector -R Northglass-Labs/autohunter`.
+   While the repository copies still exist, a missing environment secret
+   would be filled from them silently, so a passing run alone proves nothing.
+3. Delete the five repository-level secrets:
 
    ```sh
    gh secret delete AUTOHUNTER_APP_URL -R Northglass-Labs/autohunter
    ```
 
    Repeat for the other four.
+4. Run the collector once on `main`:
+   `gh workflow run collector.yml --ref main -R Northglass-Labs/autohunter`.
+   By default it collects without sending email. Check that it passes. It now
+   reads only the environment's copies. If it fails on a missing value, set
+   that one with step 2's command and run it again.
 
-A run on any other branch is then refused before a runner starts.
+A run on any other branch is then refused before a runner starts. To see it
+refused once, run `gh workflow run collector.yml --ref <any other branch>`;
+the job fails with "not allowed to deploy to collector" and exposes nothing.
 
 ## Merging to main deploys
 
