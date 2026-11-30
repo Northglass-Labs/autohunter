@@ -24,6 +24,9 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
+    # The collector's secrets belong in this environment, which only main can
+    # use (HomeLab ADR-114; docs/DELIVERY.md, "The collector's secrets").
+    environment: collector
     timeout-minutes: 15
     defaults:
       run:
