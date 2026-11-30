@@ -9,9 +9,63 @@ separate installation; ADR-028 records why delivery works this way.
 | Part | How it reaches production | How to undo it |
 |---|---|---|
 | Web app, `catcht/` | Vercel's Git integration: a push to `main` builds `catcht/` (the project's Root Directory) and deploys it to production. | Vercel instant rollback, then a revert on `main` ([Rolling back](#rolling-back)) |
-| Collector, `collector/` | Nothing is deployed: the scheduled workflow (`.github/workflows/collector.yml`) checks out `main` every day at 10:17 UTC and runs it. | A revert on `main`; the next run uses it |
+| Collector, `collector/` | Nothing is deployed: the scheduled workflow (`.github/workflows/collector.yml`) checks out `main` every day at 10:17 UTC and runs it, in the `collector` environment ([The collector's secrets](#the-collectors-secrets)). | A revert on `main`; the next run uses it |
 | Database, `catcht/supabase/migrations/` | Never by a merge. A reviewed migration is applied to the hosted project by hand, after the [backup prerequisite](#database-changes-need-a-backup-first). | A roll-forward migration, or a restore of the verified backup |
 | eBay deletion Worker, `workers/ebay-account-deletion/` | Never by a merge: `wrangler deploy` from a workstation after `npm run check` ([its README](../workers/ebay-account-deletion/README.md)). | `wrangler rollback` |
+
+## The collector's secrets
+
+The scheduled collector holds five secrets: `AUTOHUNTER_APP_URL`,
+`AUTOHUNTER_INGEST_SECRET`, `AUTOHUNTER_CRON_SECRET`, `MARKETCHECK_API_KEY`
+and `AUTODEV_API_KEY`.
+
+**Why an environment.** A repository-level secret reaches any workflow run on
+any branch. Anyone who can push a branch could add a workflow that reads them
+before a review or a check could stop it. That includes an agent working with
+the owner's credentials. An environment whose deployment branches are limited
+to `main` hands its secrets only to jobs that run from `main`'s own workflow
+files (HomeLab ADR-114). The collect job names the `collector` environment.
+
+Until the secrets move, the job still reads the repository secrets: a job in
+an environment sees both, and an environment secret wins when the names
+match.
+
+**The owner's steps, once.** In Terminal:
+
+1. Create the environment with a rule that only `main` may use it:
+
+   ```sh
+   gh api -X PUT repos/Northglass-Labs/autohunter/environments/collector -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X POST repos/Northglass-Labs/autohunter/environments/collector/deployment-branch-policies -f name=main -f type=branch
+   ```
+
+2. Set each of the five secrets in the environment, pasting the value when
+   asked:
+
+   ```sh
+   gh secret set AUTOHUNTER_APP_URL --env collector -R Northglass-Labs/autohunter
+   ```
+
+   Repeat for the other four. Then check that all five names are listed:
+   `gh secret list --env collector -R Northglass-Labs/autohunter`.
+   While the repository copies still exist, a missing environment secret
+   would be filled from them silently, so a passing run alone proves nothing.
+3. Delete the five repository-level secrets:
+
+   ```sh
+   gh secret delete AUTOHUNTER_APP_URL -R Northglass-Labs/autohunter
+   ```
+
+   Repeat for the other four.
+4. Run the collector once on `main`:
+   `gh workflow run collector.yml --ref main -R Northglass-Labs/autohunter`.
+   By default it collects without sending email. Check that it passes. It now
+   reads only the environment's copies. If it fails on a missing value, set
+   that one with step 2's command and run it again.
+
+A run on any other branch is then refused before a runner starts. To see it
+refused once, run `gh workflow run collector.yml --ref <any other branch>`;
+the job fails with "not allowed to deploy to collector" and exposes nothing.
 
 ## Merging to main deploys
 
