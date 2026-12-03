@@ -14,7 +14,9 @@ no install script; the merge job's hold step let such a vitest patch through.
   extension; every name an entry goes by, its recorded name and its folder, must be an owner.
 - The merge job holds a web app update that adds or changes a `bin`, "(a new or changed command)".
 - Tests first: red 3 failed, 119 passed, then green 127; the folding round red 3 failed, 6 passed,
-  then green 130; the every-name round red 1 failed, 8 passed, then green 130.
+  then green 130; the every-name round red 1 failed, 8 passed, then green 130; the last round (a
+  tracked `npm-shrinkwrap.json` refused, the script-tests step pinned exactly) red 1 failed, 39
+  passed, then green 132.
 
 ## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, merged as `47dcb4c`)
 

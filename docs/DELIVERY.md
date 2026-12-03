@@ -192,7 +192,10 @@ lockfile records and the folder npm installed it in, so neither an alias's borro
 (`"eslint": "npm:other@1"` sits at `node_modules/eslint`) nor a git dependency that calls itself
 `eslint` in another folder passes; a genuine package under another folder passes once that folder
 is listed too. The check runs with `node` as its own step (the supply-chain job's `node --test`),
-before any npm script could run. A change to the owners file is a
+before any npm script could run; a test pins that step exactly, the very next after the
+install, so nothing can skip it, change how it runs or run between the two. A tracked
+`npm-shrinkwrap.json`, in any letter case, fails too: `npm ci` would install from it in place of
+`package-lock.json`, which is all the check reads. A change to the owners file is a
 reviewed decision; the merge job never merges it, and it holds any web app update that adds or
 changes a command a package installs.
 
