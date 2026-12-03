@@ -169,6 +169,29 @@ tarball from any other address is not the registry's. Depend on registry release
 The scheduled collector, which holds the collector's secrets, installs from the registry without
 restoring any npm cache another workflow wrote.
 
+### Commands packages install
+
+A package needs no install script to run: npm links each package's `bin` into `node_modules/.bin`
+and puts that folder first on `PATH` for every npm script, so a dependency whose only feature is
+`bin: { node: "shim.sh" }` would run in Node's place in the web app's `next build` (with Vercel's
+variables), the Worker's `wrangler deploy`, or the collector's scheduled run (with its secrets).
+`.github/scripts/commands.test.mjs` fails CI when an entry of any tracked lockfile (the web app's,
+the collector's, the Worker's and `.github/scripts`'), at any depth, installs:
+
+- `node`, `nodejs`, `npm`, `npx`, `pnpm`, `yarn`, `corepack`, `sh`, `bash`, `zsh`, `dash`, `env`,
+  `git`, `python`, `python3` or `pip`, which no package here owns; or
+- a command one of the toolchains runs, from a package that is not its known owner in
+  `.github/command-owners.json`: `next`, `vite`, `tsc` (`typescript`), `rolldown`, `eslint`,
+  `vitest`, `playwright` (`@playwright/test`, `playwright`), `wrangler`, `esbuild` and
+  `camoufox-js`.
+
+A name counts as npm links it (its `path.basename`, so `node/` and `node:` are `node`), as macOS
+finds it (Unicode case folding: `Node` and `ſh`, with a long s, are found for `node` and `sh`), and
+without a Windows launcher's extension. The owner is the package the lockfile records, not the
+folder an alias (`"eslint": "npm:other@1"`) installs it in. A change to the owners file is a
+reviewed decision; the merge job never merges it, and it holds any web app update that adds or
+changes a command a package installs.
+
 ### Zero known vulnerabilities
 
 Both packages, and the Worker, must audit at zero known vulnerabilities, at every level, before a
@@ -209,7 +232,8 @@ is still the commit CI tested. It merges that commit with
 `catcht/package-lock.json` before and after, as data: the build toolchain (Next.js, React,
 TypeScript, Tailwind and PostCSS) and everything inside what it runs (dependencies, optional
 dependencies and peers, resolved as Node resolves them), one reviewed edge apart (`next` loads
-`@playwright/test` only from its Playwright test mode); and any indirect update. So what merges by
+`@playwright/test` only from its Playwright test mode); any indirect update; and any update that adds
+or changes a command a package installs (its `bin`, at any depth). So what merges by
 itself is the web app's own libraries (the Supabase clients, `postgres`, `cheerio`, `resend`, `zod`)
 and its test tools, as long as they move nothing held. **Never admitted**, so always a person's:
 the collector's updates (it runs with its secrets from `main`), the Worker's (deployed by hand with

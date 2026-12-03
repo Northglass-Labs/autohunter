@@ -1,6 +1,22 @@
 # AutoHunter status
 
-## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, in review)
+## 2026-12-03: commands packages install (branch `chore/bin-shadowing`, in review)
+
+The bypass review's sweep across the npm repositories: npm links each package's `bin` into
+`node_modules/.bin`, first on `PATH` for every npm script, so a dependency whose only feature is
+`bin: { node: "shim.sh" }` runs in Node's place in a build, a deploy or the collector's run, with
+no install script; the merge job's hold step let such a vitest patch through.
+
+- `.github/scripts/commands.mjs` and its test: every tracked lockfile's entries, at any depth; `node`,
+  the package managers, shells, `env`, `git` and Python fail, and the toolchains' commands fail from
+  any package but their owner in `.github/command-owners.json`. Names are read as npm links them
+  (`path.basename`) and as macOS finds them (Unicode case folding), without a Windows launcher's
+  extension; the owner is the entry's recorded name, not an alias's folder.
+- The merge job holds a web app update that adds or changes a `bin`, "(a new or changed command)".
+- Tests first: red 3 failed, 119 passed, then green 127; the folding round red 3 failed, 6 passed,
+  then green 130.
+
+## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, merged as `47dcb4c`)
 
 **Objective:** the estate's automation baseline (wave 3), after the owner's approval of 2026-12-03:
 an autonomous updating and patching pipeline. Nothing is merged or deployed by the branch itself.
