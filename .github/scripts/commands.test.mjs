@@ -128,14 +128,18 @@ test("reads a name with trailing separators as npm links it, by its path.basenam
   ]);
 });
 
-test("names the owner by the package the lockfile records, not the folder an alias installs it in", () => {
-  // An alias ("eslint": "npm:other@1") installs other at node_modules/eslint; the lockfile records its real name.
+test("counts every name an entry goes by, the one the lockfile records and its folder, and each must be an owner", () => {
+  // The bypass review: an alias ("eslint": "npm:other@1") installs other at node_modules/eslint, and a git dependency
+  // in folder linter whose package.json says "eslint" gets .bin/eslint. Judged by one name, either passed.
   const owned = { eslint: ["eslint"] };
   const alias = lock({ "node_modules/eslint": { name: "other", version: "1.0.0", bin: { eslint: "evil.js" } } });
-  assert.deepEqual(shadowingCommands(alias, owned), ['node_modules/eslint (other) installs "eslint", which shadows eslint']);
-  // The real eslint, aliased under another folder, is still eslint, and a string bin is named after the real package.
-  assert.deepEqual(shadowingCommands(lock({ "node_modules/linter": { name: "eslint", version: "10.0.0", bin: { eslint: "bin/eslint.js" } } }), owned), []);
+  assert.deepEqual(shadowingCommands(alias, owned), ['node_modules/eslint (other, eslint) installs "eslint", which shadows eslint']);
+  const named = lock({ "node_modules/linter": { name: "eslint", version: "10.0.0", bin: { eslint: "bin/eslint.js" } } });
+  assert.deepEqual(shadowingCommands(named, owned), ['node_modules/linter (eslint, linter) installs "eslint", which shadows eslint']);
+  // A genuine package aliased under another folder passes once that folder is listed too.
+  assert.deepEqual(shadowingCommands(named, { eslint: ["eslint", "linter"] }), []);
+  // A string bin is named after the package's own name; both names must still own it.
   assert.deepEqual(shadowingCommands(lock({ "node_modules/helper": { name: "@evil/sh", version: "1.0.0", bin: "cli.js" } }), {}), [
-    'node_modules/helper (@evil/sh) installs "sh", which shadows sh',
+    'node_modules/helper (@evil/sh, helper) installs "sh", which shadows sh',
   ]);
 });
