@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 /**
  * Commands a package must not install unless it is the command's known owner. npm links each package's `bin` into
  * node_modules/.bin and puts that folder first on PATH for every npm script, so a dependency whose only feature is
@@ -26,16 +28,17 @@ export const SHADOWING = Object.freeze([
 ]);
 
 /**
- * The command a `bin` key installs, as PATH finds it: npm-normalize-package-bin links the key's last path part (after
- * `\` and `:` become `/`), macOS finds a name in any letter case, and Windows runs a `.cmd`, `.exe`, `.ps1` or `.bat`
- * launcher by its bare name.
+ * The command a `bin` key installs, as PATH finds it: npm links the key's path.basename (after `\` and `:` become `/`),
+ * so `node/`, `node\` and `node:` all link `.bin/node`; APFS finds a name with Unicode case folding, so `ſh` (a long s)
+ * is found for `sh` and the Kelvin sign for `k` (NFKC, then upper and lower case, folds as it does); and Windows runs a
+ * `.cmd`, `.exe`, `.ps1` or `.bat` launcher by its bare name.
  *
  * @param {string} key
  * @returns {string}
  */
 export function commandName(key) {
-  const last = String(key).replace(/[\\:]/g, "/").split("/").pop() ?? "";
-  return last.toLowerCase().replace(/\.(cmd|exe|ps1|bat)$/, "");
+  const last = posix.basename(String(key).replace(/[\\:]/g, "/"));
+  return last.normalize("NFKC").toUpperCase().toLowerCase().replace(/\.(cmd|exe|ps1|bat)$/, "");
 }
 
 /**
@@ -62,10 +65,12 @@ export function shadowingCommands(lock, owners) {
     if (typeof entry !== "object" || entry === null || !Object.hasOwn(entry, "bin")) {
       continue;
     }
-    // A package under node_modules is named by its path; the root and a workspace by the name the lockfile gives.
+    // The package's own name, as the lockfile records it for the root, a workspace and an alias install (which sits at
+    // node_modules/eslint for "eslint": "npm:other@1", named other); else the folder npm installed it in.
     const at = path.lastIndexOf("node_modules/");
     const given = /** @type {{ name?: unknown }} */ (entry).name;
-    const name = at === -1 ? (typeof given === "string" ? given : "") : path.slice(at + "node_modules/".length);
+    const folder = at === -1 ? "" : path.slice(at + "node_modules/".length);
+    const name = typeof given === "string" && given !== "" ? given : folder;
     const where = `${path === "" ? "(the root package)" : path} (${name || "?"})`;
     const bin = /** @type {{ bin?: unknown }} */ (entry).bin;
     // npm names a bin given as a string after the package, without its scope.
