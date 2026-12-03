@@ -269,7 +269,12 @@ jobs:
       #   edge reviewed as never loaded by the build or the server is passed
       #   over (`unloaded`, each with why);
       # - an indirect update: anything that moved outside the trees of the
-      #   app's own dependencies that moved (package.json's), whatever its name.
+      #   app's own dependencies that moved (package.json's), whatever its name;
+      # - a package whose `bin` the update adds or changes, at any depth: npm
+      #   links each command into node_modules/.bin, first on PATH for every
+      #   npm script, so one named like node would run in its place in the
+      #   build, with Vercel's variables and no install script. A person reads
+      #   what it installs (CI's command check names the dangerous ones).
       # A type package (@types/*) is never held: no code of it runs. Install
       # scripts are off everywhere (.npmrc, which Vercel's install obeys too).
       # Only the web app's lockfile is read, so the merge may change no file but
@@ -336,7 +341,10 @@ jobs:
             | (($before | roots | closure($before)) + ($after | roots | closure($after))) as $runs
             | [($before | direct), ($after | direct) | .[] | "node_modules/\(.)" | select(IN($moved[]))] as $updated
             | (($updated | closure($before)) + ($updated | closure($after))) as $explained
-            | $outside + [$moved[]
+            | [($before + $after) | keys[] | select(. != "")
+               | select(($after[.] // {}).bin != null and (($before[.] // {}).bin != ($after[.] // {}).bin))
+               | "\(named | shown) (a new or changed command)"] as $commands
+            | $outside + $commands + [$moved[]
                | named as $package
                | ($package | shown) as $name
                | if test("(^|/)node_modules/(next|@next/[^/]+|react|react-dom|scheduler|typescript|tailwindcss|@tailwindcss/[^/]+|postcss)$") then $name
@@ -452,13 +460,13 @@ jobs:
             line="Merged $PR_URL at $HEAD_SHA. A merge deploys production: Vercel builds catcht/ from main (docs/DELIVERY.md)."
           elif [ "$TOOLCHAIN_STEP" = "success" ] && [ -n "$TOOLCHAIN" ]; then
             if [ "$LABELLED" = "success" ]; then labelled="It is labelled daily-run."; else labelled="Labelling it daily-run failed ($LABELLED): label it by hand."; fi
-            line="Left for the estate's daily run: $PR_URL moves $TOOLCHAIN: the build toolchain, what it runs, or an indirect update, none of which this job merges (HomeLab ADR-112, item 2). $labelled"
+            line="Left for the estate's daily run: $PR_URL moves $TOOLCHAIN: the build toolchain, what it runs, a new or changed command, or an indirect update, none of which this job merges (HomeLab ADR-112, item 2). $labelled"
           elif [ "$METADATA" != "success" ]; then
             line="Left for review: $PR_URL. Its update type could not be read ($METADATA)."
           elif [ "$BELOW_ONE" != "success" ]; then
             line="Left for review: $PR_URL. Its updated dependencies could not be read ($BELOW_ONE)."
           elif [ "$TOOLCHAIN_STEP" != "success" ]; then
-            line="Left for review: $PR_URL. Whether it moves the build toolchain, what that runs, or an indirect dependency could not be read ($TOOLCHAIN_STEP)."
+            line="Left for review: $PR_URL. Whether it moves the build toolchain, what that runs, a new or changed command, or an indirect dependency could not be read ($TOOLCHAIN_STEP)."
           elif [ -n "$HELD" ]; then
             line="Left for review: $PR_URL updates $HELD. Below 1.0, npm's ^ treats a minor update as breaking, and below 0.1 a patch too (a version that cannot be read, shown as it came or as ?, counts as below 0.1), so such an update waits for a person."
           elif [ "$MERGE" = "skipped" ] && [ "$eligible" != "true" ]; then

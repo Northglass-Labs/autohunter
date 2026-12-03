@@ -560,14 +560,14 @@ test("says plainly in the run's summary what happened to the update", () => {
   );
   assert.equal(
     summary({ MERGE: "skipped", TOOLCHAIN: "next", LABELLED: "success" }),
-    `Left for the estate's daily run: ${url} moves next: the build toolchain, what it runs, or an indirect update, none of which this job merges (HomeLab ADR-112, item 2). It is labelled daily-run.`,
+    `Left for the estate's daily run: ${url} moves next: the build toolchain, what it runs, a new or changed command, or an indirect update, none of which this job merges (HomeLab ADR-112, item 2). It is labelled daily-run.`,
   );
   assert.match(summary({ MERGE: "skipped", TOOLCHAIN: "next", LABELLED: "failure" }), /Labelling it daily-run failed \(failure\): label it by hand\.$/);
   assert.equal(summary({ MERGE: "skipped", METADATA: "failure" }), `Left for review: ${url}. Its update type could not be read (failure).`);
   assert.equal(summary({ MERGE: "skipped", BELOW_ONE: "failure" }), `Left for review: ${url}. Its updated dependencies could not be read (failure).`);
   assert.equal(
     summary({ MERGE: "skipped", TOOLCHAIN_STEP: "failure" }),
-    `Left for review: ${url}. Whether it moves the build toolchain, what that runs, or an indirect dependency could not be read (failure).`,
+    `Left for review: ${url}. Whether it moves the build toolchain, what that runs, a new or changed command, or an indirect dependency could not be read (failure).`,
   );
   assert.equal(
     summary({ MERGE: "skipped", HELD: "drizzle-orm 0.45.4 to 0.46.0" }),
