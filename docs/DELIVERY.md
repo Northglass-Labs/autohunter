@@ -187,8 +187,12 @@ the collector's, the Worker's and `.github/scripts`'), at any depth, installs:
 
 A name counts as npm links it (its `path.basename`, so `node/` and `node:` are `node`), as macOS
 finds it (Unicode case folding: `Node` and `ſh`, with a long s, are found for `node` and `sh`), and
-without a Windows launcher's extension. The owner is the package the lockfile records, not the
-folder an alias (`"eslint": "npm:other@1"`) installs it in. A change to the owners file is a
+without a Windows launcher's extension. Every name an entry goes by must be an owner: the one the
+lockfile records and the folder npm installed it in, so neither an alias's borrowed folder
+(`"eslint": "npm:other@1"` sits at `node_modules/eslint`) nor a git dependency that calls itself
+`eslint` in another folder passes; a genuine package under another folder passes once that folder
+is listed too. The check runs with `node` as its own step (the supply-chain job's `node --test`),
+before any npm script could run. A change to the owners file is a
 reviewed decision; the merge job never merges it, and it holds any web app update that adds or
 changes a command a package installs.
 

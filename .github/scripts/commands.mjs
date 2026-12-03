@@ -1,4 +1,6 @@
-import { posix } from "node:path";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join, posix } from "node:path";
 
 /**
  * Commands a package must not install unless it is the command's known owner. npm links each package's `bin` into
@@ -65,13 +67,16 @@ export function shadowingCommands(lock, owners) {
     if (typeof entry !== "object" || entry === null || !Object.hasOwn(entry, "bin")) {
       continue;
     }
-    // The package's own name, as the lockfile records it for the root, a workspace and an alias install (which sits at
-    // node_modules/eslint for "eslint": "npm:other@1", named other); else the folder npm installed it in.
+    // Every name the entry goes by: the one the lockfile records (its package.json's, given when it differs from the
+    // folder: an alias install, a git dependency, the root, a workspace) and the folder npm installed it in. Each must
+    // be an owner, so neither a folder an alias borrows nor a package that calls itself eslint passes on one name.
     const at = path.lastIndexOf("node_modules/");
     const given = /** @type {{ name?: unknown }} */ (entry).name;
+    const recorded = typeof given === "string" ? given : "";
     const folder = at === -1 ? "" : path.slice(at + "node_modules/".length);
-    const name = typeof given === "string" && given !== "" ? given : folder;
-    const where = `${path === "" ? "(the root package)" : path} (${name || "?"})`;
+    const names = [...new Set([recorded, folder].filter((each) => each !== ""))];
+    const name = recorded || folder;
+    const where = `${path === "" ? "(the root package)" : path} (${names.join(", ") || "?"})`;
     const bin = /** @type {{ bin?: unknown }} */ (entry).bin;
     // npm names a bin given as a string after the package, without its scope.
     const keys =
@@ -87,10 +92,31 @@ export function shadowingCommands(lock, owners) {
     for (const key of keys) {
       const command = commandName(key);
       const allowed = guarded.get(command);
-      if (allowed !== undefined && !allowed.includes(name)) {
+      if (allowed !== undefined && (names.length === 0 || !names.every((each) => allowed.includes(each)))) {
         problems.push(`${where} installs "${key}", which shadows ${command}`);
       }
     }
   }
   return problems;
+}
+
+/**
+ * Each problem in every lockfile Git tracks under `root`, against the owners in `ownersFile` (relative to `root`). CI
+ * runs it with node as its own step, before npm runs anything: npm starts every script through `sh` on a PATH that
+ * puts node_modules/.bin first, so a package installing `sh` could blank a check that ran under npm.
+ *
+ * @param {string} root
+ * @param {string} ownersFile
+ * @returns {string[]}
+ */
+export function checkRepository(root, ownersFile) {
+  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0");
+  const lockfiles = tracked.filter((file) => file === "package-lock.json" || file.endsWith("/package-lock.json"));
+  if (lockfiles.length === 0) {
+    throw new Error("Git tracks no package-lock.json here.");
+  }
+  const owners = JSON.parse(readFileSync(join(root, ownersFile), "utf8")).commands;
+  return lockfiles.flatMap((file) =>
+    shadowingCommands(JSON.parse(readFileSync(join(root, file), "utf8")), owners).map((problem) => `${file}: ${problem}`),
+  );
 }
