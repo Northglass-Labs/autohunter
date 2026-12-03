@@ -1,0 +1,31 @@
+{
+  "actions": [
+    {
+      "action": "actions/checkout",
+      "minimum": "v7.0.1"
+    },
+    {
+      "action": "actions/setup-node",
+      "minimum": "v7.1.0"
+    },
+    {
+      "action": "dependabot/fetch-metadata",
+      "minimum": "v3.1.0"
+    },
+    {
+      "action": "supabase/setup-cli",
+      "minimum": "v3.2.0"
+    }
+  ],
+  "acceptedAdvisories": [],
+  "jobs": [
+    {
+      "job": "ci.yml action-tags",
+      "digest": "1633a90969e4681c85bdfe871d6235743457eff4c3c5be501e699942cca2480e"
+    },
+    {
+      "job": "collector.yml collect",
+      "digest": "4ad8fa553759ca4c29d6ffbaab62619de81043ed26318534e8cb3cf1ac1944a7"
+    }
+  ]
+}

@@ -1,24 +1,46 @@
-# Weekly update pull requests, never merged automatically: a merge to main deploys production
-# (docs/DELIVERY.md), so a person merges each one after CI passes. Each package gets at most two a
-# week: its minor and patch updates together, and its major versions, which need reading. A release
-# must be three days old before it is proposed, so a bad or malicious publish has time to be caught
-# and withdrawn; security updates are not delayed. Vercel does not build these branches
-# (catcht/vercel.json); CI checks them. A held update is listed under `ignore` with the date it was
-# decided and why; docs/DELIVERY.md ("Held updates") says when to revisit each.
+# Daily update pull requests (HomeLab ADR-112, item 1). A release must be three days old before it
+# is proposed, so a bad or malicious publish has time to be caught and withdrawn; security updates
+# are not delayed. Vercel does not build these branches (catcht/vercel.json); CI checks them.
+#
+# A merge to main deploys the web app (docs/DELIVERY.md). CI's merge job merges a passing patch or
+# minor update of the web app (catcht/) that leaves its build toolchain (Next.js, React, TypeScript,
+# Tailwind and PostCSS), what that runs and every indirect package alone, and labels the rest
+# daily-run for the estate's daily run. The collector's updates (it runs with its secrets from
+# main), the Worker's (deployed by hand), the workflows' own checks' and Actions updates always wait
+# for a person. The web app's minor and patch updates come in small groups, at most five of today's
+# dependencies each (a test holds it), the toolchain in groups of its own, so a held update never
+# holds back one that would merge; majors come together. A held update is listed under `ignore`
+# with the date it was decided and why; docs/DELIVERY.md ("Held updates") says when to revisit each.
 version: 2
 
 updates:
   - package-ecosystem: "npm"
     directory: "/catcht"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 3
     commit-message:
       prefix: "build"
       include: "scope"
+    open-pull-requests-limit: 10
     groups:
-      minor-and-patch:
+      next:
+        patterns: ["next", "eslint-config-next", "react", "react-dom"]
+        update-types: ["minor", "patch"]
+      build:
+        patterns: ["typescript", "tailwindcss", "@tailwindcss/*", "postcss"]
+        update-types: ["minor", "patch"]
+      data:
+        patterns: ["@supabase/*", "postgres"]
+        update-types: ["minor", "patch"]
+      test:
+        patterns: ["vitest", "@playwright/test", "eslint"]
+        update-types: ["minor", "patch"]
+      types:
+        patterns: ["@types/*"]
+        update-types: ["minor", "patch"]
+      other:
         patterns: ["*"]
         update-types: ["minor", "patch"]
       major:
@@ -44,7 +66,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/collector"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 3
     commit-message:
@@ -67,7 +89,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/workers/ebay-account-deletion"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 3
     commit-message:
@@ -81,10 +103,28 @@ updates:
         patterns: ["*"]
         update-types: ["major"]
 
+  # The workflows' own checks (.github/scripts): the YAML reader the action pins check uses.
+  - package-ecosystem: "npm"
+    directory: "/.github/scripts"
+    schedule:
+      interval: "daily"
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      major:
+        patterns: ["*"]
+        update-types: ["major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 3
     commit-message:
