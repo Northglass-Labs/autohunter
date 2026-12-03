@@ -11,10 +11,10 @@ no install script; the merge job's hold step let such a vitest patch through.
   the package managers, shells, `env`, `git` and Python fail, and the toolchains' commands fail from
   any package but their owner in `.github/command-owners.json`. Names are read as npm links them
   (`path.basename`) and as macOS finds them (Unicode case folding), without a Windows launcher's
-  extension; the owner is the entry's recorded name, not an alias's folder.
+  extension; every name an entry goes by, its recorded name and its folder, must be an owner.
 - The merge job holds a web app update that adds or changes a `bin`, "(a new or changed command)".
 - Tests first: red 3 failed, 119 passed, then green 127; the folding round red 3 failed, 6 passed,
-  then green 130.
+  then green 130; the every-name round red 1 failed, 8 passed, then green 130.
 
 ## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, merged as `47dcb4c`)
 

@@ -150,8 +150,9 @@ additional recipient.
   that gains one fails CI until it is reviewed in `.github/install-scripts.json`, and every
   dependency must be an npm registry release with an integrity hash.
 - A package that installs a command named like `node`, a shell, a package manager, `env`, `git`,
-  Python or a toolchain command fails CI unless `.github/command-owners.json` names it as the owner
-  (`docs/DELIVERY.md`, "Commands packages install").
+  Python or a toolchain command fails CI unless `.github/command-owners.json` lists every name it
+  goes by (its recorded name and its folder) as an owner (`docs/DELIVERY.md`, "Commands packages
+  install").
 - Every package audits at zero known vulnerabilities at any level. The only exceptions are dated
   entries in `.github/audit-allowlist.json` for lint and test tools; none may cover a package the
   production build, a deploy or the runtime reaches.
