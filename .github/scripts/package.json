@@ -1,0 +1,9 @@
+{
+  "name": "autohunter-ci-scripts",
+  "private": true,
+  "description": "The workflows' own checks: the action pins check reads workflows with a YAML 1.2 parser.",
+  "type": "module",
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        directory: [catcht, collector, workers/ebay-account-deletion]
+        directory: [catcht, collector, workers/ebay-account-deletion, .github/scripts]
     defaults:
       run:
         working-directory: ${{ matrix.directory }}

@@ -109,7 +109,7 @@ email addresses, roles, cookies, or Auth IDs.
 | `.github/workflows/collector.yml` | daily hosted collection with secret-store injection |
 | `.github/workflows/ci.yml` | the release gate: tests, lint, build, database/E2E, Worker, install-script, and audit checks |
 | `.github/workflows/audit.yml` | daily zero-vulnerability audit of all three packages on `main` |
-| `.github/dependabot.yml` | grouped weekly dependency updates with a three-day cooldown and dated holds |
+| `.github/dependabot.yml` | grouped daily dependency updates with a three-day cooldown and dated holds; the merge job merges the web app's passing patch and minor ones (`docs/DELIVERY.md`) |
 | `docs/DELIVERY.md` | how a merge deploys, how to roll back, the database backup prerequisite, held updates |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current product/source decision |
 | `docs/adr/013-nhtsa-safety-evidence.md` | bounded official safety-evidence decision |

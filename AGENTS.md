@@ -136,7 +136,10 @@ additional recipient.
 
 - A merge to `main` deploys production: Vercel builds `catcht/` from `main`. Merge only a pull
   request whose CI checks all passed on its latest commit: `supply-chain`, `collector`, `web`,
-  `database-and-e2e`, and `worker`. Nothing merges itself.
+  `database-and-e2e`, `worker` and `action-tags`. Only the merge job merges by itself: a passing
+  patch or minor Dependabot update of the web app that leaves its build toolchain alone
+  (`docs/DELIVERY.md`, "Dependabot"); loosening one of its guards is a reviewed decision with an
+  ADR, never a test edit to make CI pass.
 - Every other pushed branch gets a Vercel preview built with the Preview variables, except
   Dependabot's (`catcht/vercel.json`).
 - Roll back with Vercel's instant rollback, then fix forward on `main`. After an instant rollback,
@@ -149,7 +152,7 @@ additional recipient.
 - Every package audits at zero known vulnerabilities at any level. The only exceptions are dated
   entries in `.github/audit-allowlist.json` for lint and test tools; none may cover a package the
   production build, a deploy or the runtime reaches.
-- Dependabot proposes grouped weekly updates after a three-day cooldown. A held update is an
+- Dependabot proposes grouped daily updates after a three-day cooldown. A held update is an
   `ignore` rule in `.github/dependabot.yml` and a row in `docs/DELIVERY.md`, with its date and
   reason.
 
@@ -186,7 +189,8 @@ it refuses them (`docs/STATUS.md`, 2026-11-02), CI's `database-and-e2e` job is t
 | `.github/workflows/ci.yml` | the release gate every pull request and `main` push must pass |
 | `.github/scripts/audit-gate.mjs` | zero-known-vulnerability gate and its dated exceptions |
 | `.github/scripts/install-scripts.mjs` | fails on an unreviewed install script |
-| `.github/dependabot.yml` | grouped weekly updates, cooldown, and held majors |
+| `.github/dependabot.yml` | grouped daily updates, cooldown, and held majors |
+| `.github/workflow-pins.json` | each action's minimum version, and the jobs pinned whole (the collector's `collect`) |
 | `docs/DELIVERY.md` | how a merge deploys, rollback, the backup prerequisite, held updates |
 | `docs/standalone.md` | full deployment and operations runbook for a separate installation |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current architecture decision |

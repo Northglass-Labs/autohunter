@@ -9,6 +9,7 @@
       "esbuild": "development only; its script checks the binary, which npm installs from an optional platform package (wrangler's bundling and the dry-run deploy pass with scripts off)",
       "fsevents": "macOS file watching for development tools; never installed on Linux",
       "workerd": "development only; its script checks the runtime binary, which npm installs from an optional platform package (the Workers tests pass with scripts off)"
-    }
+    },
+    ".github/scripts/package-lock.json": {}
   }
 }

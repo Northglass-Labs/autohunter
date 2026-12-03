@@ -73,8 +73,10 @@ Every merge to `main` reaches production within minutes; the web app has no sepa
 So:
 
 - Merge only a pull request whose checks all passed on its latest commit: `supply-chain`,
-  `collector`, `web`, `database-and-e2e` and `worker` (`.github/workflows/ci.yml`).
-- Nothing merges itself, Dependabot's updates included.
+  `collector`, `web`, `database-and-e2e`, `worker` and `action-tags` (`.github/workflows/ci.yml`).
+- Only the merge job merges by itself: a passing patch or minor Dependabot update of the web app
+  that leaves its build toolchain alone ([Dependabot](#dependabot)). Its merge deploys like any
+  other.
 - Code that needs a database change merges only after its migration has been applied, or when it
   works with and without the migration ([below](#database-changes-need-a-backup-first)).
 - A build that fails on Vercel leaves the last good deployment serving production.
@@ -187,14 +189,97 @@ deployment. A merge is a deployment, so CI enforces it on every pull request:
 
 ### Dependabot
 
-`.github/dependabot.yml` proposes updates weekly for each package and for the workflows' Actions:
-minor and patch updates in one group, major versions in another. A release must be three days old
-before it is proposed; security updates are not delayed. Nothing merges itself. Vercel does not
-build these branches, so CI is their only check: read the release notes of every major version
-before merging.
+`.github/dependabot.yml` proposes updates daily for each package, the workflows' own checks
+(`.github/scripts`) and the workflows' Actions (HomeLab ADR-112, item 1). A release must be three
+days old before it is proposed; security updates are not delayed. The web app's minor and patch
+updates come in small groups, its build toolchain in groups of its own (`next`, `build`); the other
+packages' come in one group; major versions in another. Vercel does not build these branches, so
+CI is their only check: read the release notes of every major version before merging.
 
-Every action is pinned to a full commit with its version in a comment, the same commit in every
-workflow (`collector/test/deploy.test.mjs`); Dependabot moves pins and comments together.
+**What merges by itself.** CI's merge job (`merge-dependabot`, the app template's, through
+Pitterpat's and Can We Eat That's ports, ADR-029) merges a pull request only when Dependabot opened
+it and pushed the commit CI ran on, it updates the web app (`dependabot/npm_and_yarn/catcht/`) into
+`main`, every other job passed, it is a patch or minor update whose maintainers did not change and
+whose description is complete, no version involved is below 1.0 (npm's `^` treats those minors as
+breaking), it changes no file but `catcht/package.json` and `catcht/package-lock.json`, and `main`
+is still the commit CI tested. It merges that commit with
+`gh pr merge --squash --match-head-commit`, using its own token. That merge deploys the web app.
+
+**Held for the estate's daily run** (labelled `daily-run`, HomeLab ADR-112), read from
+`catcht/package-lock.json` before and after, as data: the build toolchain (Next.js, React,
+TypeScript, Tailwind and PostCSS) and everything inside what it runs (dependencies, optional
+dependencies and peers, resolved as Node resolves them), one reviewed edge apart (`next` loads
+`@playwright/test` only from its Playwright test mode); and any indirect update. So what merges by
+itself is the web app's own libraries (the Supabase clients, `postgres`, `cheerio`, `resend`, `zod`)
+and its test tools, as long as they move nothing held. **Never admitted**, so always a person's:
+the collector's updates (it runs with its secrets from `main`), the Worker's (deployed by hand with
+Wrangler), the workflows' checks' and the Actions'.
+
+Only the merge job writes: every workflow declares read-only permissions, and
+`.github/scripts/workflows.test.mjs` holds it, and the set of workflow files.
+
+**Action pins.** Every action is pinned to a full commit with its version in a comment, the same
+commit in every workflow (`collector/test/deploy.test.mjs`); Dependabot moves pins and comments
+together. Each is also listed with a minimum version in `.github/workflow-pins.json`;
+`node .github/scripts/workflow-pins.mjs` checks that offline, and CI's `action-tags` job adds
+`--online`: each version's tag must be its pinned commit (a fork's commit would run under the
+action's name), and GitHub's advisory database must have nothing for the version, unless the owner
+accepted an advisory there for one action through an expiry at most 30 days after the approval,
+never malware. A job that can see a secret is pinned whole by its digest: the collector's `collect`
+job (and the tag check, as the template pins it). Any change to it, or to its workflow's `on`,
+`env`, `defaults`, `permissions` or `concurrency`, fails CI until a person reviews the whole job and
+re-pins it (`node .github/scripts/workflow-pins.mjs --print`). The pins file is read strictly.
+
+### The `main` ruleset
+
+A public repository can require the checks on `main`. This ruleset (to apply once, with
+`gh api -X POST repos/Northglass-Labs/autohunter/rulesets --input main-ruleset.json`) requires a
+pull request merged by squash, the six CI checks from GitHub Actions on an up-to-date branch, and
+refuses deleting `main` or force-pushing to it. It names no approvals, so the owner and the merge job
+can merge, and no bypass:
+
+```json
+{
+  "name": "main",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "bypass_actors": [],
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "allowed_merge_methods": ["squash"]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          { "context": "supply-chain", "integration_id": 15368 },
+          { "context": "collector", "integration_id": 15368 },
+          { "context": "web", "integration_id": 15368 },
+          { "context": "database-and-e2e", "integration_id": 15368 },
+          { "context": "worker", "integration_id": 15368 },
+          { "context": "action-tags", "integration_id": 15368 }
+        ]
+      }
+    }
+  ]
+}
+```
+
+`integration_id` 15368 is GitHub Actions, so a status from anything else cannot stand in for a
+check. `merge-dependabot` is not required: it runs only for Dependabot's web app updates.
 
 ### Overrides
 
