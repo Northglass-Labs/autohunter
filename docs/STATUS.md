@@ -1,5 +1,26 @@
 # AutoHunter status
 
+## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, in review)
+
+**Objective:** the estate's automation baseline (wave 3), after the owner's approval of 2026-12-03:
+an autonomous updating and patching pipeline. Nothing is merged or deployed by the branch itself.
+
+**Done on the branch** (tests first: red, the two new test files failed to load; green, 120 script
+tests and the collector's 134):
+- `merge-dependabot` merges Dependabot's passing patch and minor web app updates that leave its
+  build toolchain, what it runs and every indirect package alone, and labels the rest `daily-run`;
+  the collector's, the Worker's and the Actions' updates always wait for a person (ADR-029).
+- `action-tags` and `.github/workflow-pins.json`: every action checked online; the collector's
+  `collect` job pinned whole. The workflows' checks live in `.github/scripts` with a package of their
+  own (the YAML reader), listed with the other packages for install scripts and the daily audit.
+- Dependabot daily for every package and the Actions; the web app in small groups.
+- Fixed: cross-spawn 7.1.2 in the web app (critical, development), and ws 8.23.1 under the Worker's
+  miniflare (high); the daily audit had been red on both.
+- A `main` ruleset requiring the six checks is proposed in `docs/DELIVERY.md`.
+
+**Next:** review and merge; the coordinator applies the ruleset; `@dependabot rebase` on the open
+web app update so it runs the new CI.
+
 ## 2026-11-28: full dependency update and delivery hardening (pull request 43, in review)
 
 **Objective (owner, 2026-11-27):** "merge and improve overall and get it to prod, needs full
