@@ -17,6 +17,13 @@ no install script; the merge job's hold step let such a vitest patch through.
   then green 130; the every-name round red 1 failed, 8 passed, then green 130; the last round (a
   tracked `npm-shrinkwrap.json` refused, the script-tests step pinned exactly) red 1 failed, 39
   passed, then green 132.
+- Open, for one later sweep pull request per repository (neither can land
+  without a reviewed pull request):
+  - a tracked lockfile named like `package-lock.json` in another letter case,
+    which npm on macOS would read and the check does not;
+  - a job- or workflow-level `env` (such as `NODE_OPTIONS`) or `defaults`
+    that would change how the check step runs without touching the step
+    itself.
 
 ## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, merged as `47dcb4c`)
 
