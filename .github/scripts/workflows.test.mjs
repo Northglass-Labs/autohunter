@@ -227,6 +227,19 @@ test("the supply-chain job installs the workflows' own checks without scripts an
   assert.ok(runs.some((candidate) => candidate.run === "node .github/scripts/install-scripts.mjs"));
 });
 
+test("the commands check runs with node, as the very next step after the install, pinned exactly", () => {
+  // The bypass review: npm starts every script through `sh` on a PATH with node_modules/.bin first, so a check run inside
+  // an npm script could be blanked by a package installing `sh`. Here the script tests, the commands check among them,
+  // run with node as the very next step after the install, pinned exactly, so nothing skips them (if,
+  // continue-on-error), changes how they run (shell, env) or runs between the two (a uses: step).
+  const steps = job("ci.yml", "supply-chain").steps;
+  const at = steps.findIndex((candidate) => candidate.run === "npm ci --ignore-scripts");
+  assert.ok(at >= 0);
+  assert.deepEqual(steps[at + 1], { name: "Script tests", run: "node --test .github/scripts/*.test.mjs" });
+  const before = steps.slice(0, at).filter((candidate) => typeof candidate.run === "string" && /(^|[\s;&|(])(npm|npx)(\s|$)/.test(candidate.run));
+  assert.deepEqual(before, []);
+});
+
 test("the action-tags job asks GitHub about each action's tag with a read-only token and no cache", () => {
   const tags = job("ci.yml", "action-tags");
   assert.deepEqual(tags.permissions, { contents: "read" });
@@ -431,6 +444,24 @@ test("follows every optional peer but the reviewed edge, never holds a type pack
   assert.equal(found({ ...BEFORE, "node_modules/cheerio/node_modules/qs": at("6.14.1") }), "toolchain=qs (indirect)\n");
 });
 
+test("holds an update that adds a command a package installs, or changes one: npm puts node_modules/.bin first on PATH", () => {
+  // The bypass review: a vitest patch that adds a dependency whose only feature is bin: { node: "shim.sh" } returned
+  // toolchain= here, and the shim would run in Node's place in the build, with no install script.
+  const vitest = (version, more = {}) =>
+    at(version, { dependencies: { tinyexec: "^1.0.0", ...more }, peerDependencies: { "@types/node": "*" }, peerDependenciesMeta: { "@types/node": { optional: true } } });
+  const shim = { ...BEFORE, "node_modules/vitest": vitest("5.1.2", { innocent: "^1.0.0" }), "node_modules/innocent": at("1.0.0", { bin: { node: "shim.sh" } }) };
+  assert.equal(found(shim), "toolchain=innocent (a new or changed command)\n");
+  // Any command at all, added or changed, and at any depth: a person reads what it installs.
+  assert.equal(found({ ...BEFORE, "node_modules/cheerio": at("1.2.1", { bin: { cheerio: "cli.js" } }) }), "toolchain=cheerio (a new or changed command)\n");
+  assert.equal(found({ ...BEFORE, "node_modules/cheerio/node_modules/helper": at("1.0.0", { bin: { helper: "cli.js" } }) }), "toolchain=helper (a new or changed command), helper (indirect)\n");
+  const listed = { ...BEFORE, "node_modules/zod": at("4.6.7", { bin: { zod: "bin.mjs" } }) };
+  assert.equal(heldBetween(lock(listed), lock({ ...listed, "node_modules/zod": at("4.6.8", { bin: { zod: "dist/bin.mjs" } }) })), "toolchain=zod (a new or changed command)\n");
+  assert.equal(heldBetween(lock(listed), lock({ ...listed, "node_modules/zod": at("4.6.8", { bin: { zod: "bin.mjs", z: "bin.mjs" } }) })), "toolchain=zod (a new or changed command)\n");
+  // The same command at the same place, or one dropped, puts nothing new on PATH.
+  assert.equal(heldBetween(lock(listed), lock({ ...listed, "node_modules/zod": at("4.6.8", { bin: { zod: "bin.mjs" } }) })), "toolchain=\n");
+  assert.equal(heldBetween(lock(listed), lock({ ...listed, "node_modules/zod": at("4.6.8") })), "toolchain=\n");
+});
+
 test("names each toolchain package whose copy moved, was added or removed, by version, integrity or source", () => {
   assert.equal(found({ ...BEFORE, "node_modules/next": at("16.4.7", { dependencies: { "@next/env": "16.4.6", "styled-jsx": "5.1.6" }, optionalDependencies: { "@next/swc-linux-x64-gnu": "16.4.6" }, ...NEXT_PEERS }) }), "toolchain=next\n");
   assert.equal(found({ ...BEFORE, "node_modules/react": at("19.3.2") }), "toolchain=react\n");
@@ -483,6 +514,12 @@ test("reads the web app's own lockfile: the toolchain and what it runs are held;
   for (const name of ["@supabase/supabase-js", "cheerio", "postgres", "resend", "zod", "vitest", "eslint", "@playwright/test"]) {
     assert.equal(heldBetween(real, bumped(`node_modules/${name}`)), "toolchain=\n", name);
   }
+  // The bypass review's case, on this lockfile: a vitest patch that adds a package installing a command named node.
+  const shimmed = structuredClone(lockfile);
+  shimmed.packages["node_modules/vitest"] = { ...shimmed.packages["node_modules/vitest"], version: "99.0.0", integrity: "sha512-bumped" };
+  shimmed.packages["node_modules/vitest"].dependencies = { ...shimmed.packages["node_modules/vitest"].dependencies, innocent: "^1.0.0" };
+  shimmed.packages["node_modules/innocent"] = { version: "1.0.0", integrity: "sha512-innocent", bin: { node: "shim.sh" } };
+  assert.equal(heldBetween(real, JSON.stringify(shimmed)), "toolchain=innocent (a new or changed command)\n");
 });
 
 test("labels a held update daily-run with the job's own token, making the label when there is none", () => {
@@ -536,14 +573,14 @@ test("says plainly in the run's summary what happened to the update", () => {
   );
   assert.equal(
     summary({ MERGE: "skipped", TOOLCHAIN: "next", LABELLED: "success" }),
-    `Left for the estate's daily run: ${url} moves next: the build toolchain, what it runs, or an indirect update, none of which this job merges (HomeLab ADR-112, item 2). It is labelled daily-run.`,
+    `Left for the estate's daily run: ${url} moves next: the build toolchain, what it runs, a new or changed command, or an indirect update, none of which this job merges (HomeLab ADR-112, item 2). It is labelled daily-run.`,
   );
   assert.match(summary({ MERGE: "skipped", TOOLCHAIN: "next", LABELLED: "failure" }), /Labelling it daily-run failed \(failure\): label it by hand\.$/);
   assert.equal(summary({ MERGE: "skipped", METADATA: "failure" }), `Left for review: ${url}. Its update type could not be read (failure).`);
   assert.equal(summary({ MERGE: "skipped", BELOW_ONE: "failure" }), `Left for review: ${url}. Its updated dependencies could not be read (failure).`);
   assert.equal(
     summary({ MERGE: "skipped", TOOLCHAIN_STEP: "failure" }),
-    `Left for review: ${url}. Whether it moves the build toolchain, what that runs, or an indirect dependency could not be read (failure).`,
+    `Left for review: ${url}. Whether it moves the build toolchain, what that runs, a new or changed command, or an indirect dependency could not be read (failure).`,
   );
   assert.equal(
     summary({ MERGE: "skipped", HELD: "drizzle-orm 0.45.4 to 0.46.0" }),

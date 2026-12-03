@@ -1,6 +1,31 @@
 # AutoHunter status
 
-## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, in review)
+## 2026-12-03: commands packages install (branch `chore/bin-shadowing`, in review)
+
+The bypass review's sweep across the npm repositories: npm links each package's `bin` into
+`node_modules/.bin`, first on `PATH` for every npm script, so a dependency whose only feature is
+`bin: { node: "shim.sh" }` runs in Node's place in a build, a deploy or the collector's run, with
+no install script; the merge job's hold step let such a vitest patch through.
+
+- `.github/scripts/commands.mjs` and its test: every tracked lockfile's entries, at any depth; `node`,
+  the package managers, shells, `env`, `git` and Python fail, and the toolchains' commands fail from
+  any package but their owner in `.github/command-owners.json`. Names are read as npm links them
+  (`path.basename`) and as macOS finds them (Unicode case folding), without a Windows launcher's
+  extension; every name an entry goes by, its recorded name and its folder, must be an owner.
+- The merge job holds a web app update that adds or changes a `bin`, "(a new or changed command)".
+- Tests first: red 3 failed, 119 passed, then green 127; the folding round red 3 failed, 6 passed,
+  then green 130; the every-name round red 1 failed, 8 passed, then green 130; the last round (a
+  tracked `npm-shrinkwrap.json` refused, the script-tests step pinned exactly) red 1 failed, 39
+  passed, then green 132.
+- Open, for one later sweep pull request per repository (neither can land
+  without a reviewed pull request):
+  - a tracked lockfile named like `package-lock.json` in another letter case,
+    which npm on macOS would read and the check does not;
+  - a job- or workflow-level `env` (such as `NODE_OPTIONS`) or `defaults`
+    that would change how the check step runs without touching the step
+    itself.
+
+## 2026-12-03: the merge job and checked action pins (branch `chore/merge-job-and-pins`, merged as `47dcb4c`)
 
 **Objective:** the estate's automation baseline (wave 3), after the owner's approval of 2026-12-03:
 an autonomous updating and patching pipeline. Nothing is merged or deployed by the branch itself.

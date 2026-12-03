@@ -149,6 +149,10 @@ additional recipient.
 - Install scripts are off in every package (`.npmrc`, `npm ci --ignore-scripts`). A dependency
   that gains one fails CI until it is reviewed in `.github/install-scripts.json`, and every
   dependency must be an npm registry release with an integrity hash.
+- A package that installs a command named like `node`, a shell, a package manager, `env`, `git`,
+  Python or a toolchain command fails CI unless `.github/command-owners.json` lists every name it
+  goes by (its recorded name and its folder) as an owner (`docs/DELIVERY.md`, "Commands packages
+  install").
 - Every package audits at zero known vulnerabilities at any level. The only exceptions are dated
   entries in `.github/audit-allowlist.json` for lint and test tools; none may cover a package the
   production build, a deploy or the runtime reaches.
@@ -162,7 +166,7 @@ additional recipient.
 (cd catcht && npm ci && npm test && npm run test:db && npm run test:e2e && npm run lint && npm run build && npm audit --omit=dev && node ../.github/scripts/audit-gate.mjs)
 (cd collector && npm ci && npm test && npm audit --omit=dev && node ../.github/scripts/audit-gate.mjs)
 (cd workers/ebay-account-deletion && npm ci && npm run check && npm audit --omit=dev && node ../../.github/scripts/audit-gate.mjs)
-node --test .github/scripts/audit-gate.test.mjs .github/scripts/install-scripts.test.mjs && node .github/scripts/install-scripts.mjs
+node --test .github/scripts/audit-gate.test.mjs .github/scripts/install-scripts.test.mjs .github/scripts/commands.test.mjs && node .github/scripts/install-scripts.mjs
 ```
 
 Use `npm run platform:health -- --config platform.example.json` only for a deliberate live no-write
@@ -189,6 +193,7 @@ it refuses them (`docs/STATUS.md`, 2026-11-02), CI's `database-and-e2e` job is t
 | `.github/workflows/ci.yml` | the release gate every pull request and `main` push must pass |
 | `.github/scripts/audit-gate.mjs` | zero-known-vulnerability gate and its dated exceptions |
 | `.github/scripts/install-scripts.mjs` | fails on an unreviewed install script |
+| `.github/scripts/commands.mjs`, `.github/command-owners.json` | the commands a package may install, and each toolchain command's owners |
 | `.github/dependabot.yml` | grouped daily updates, cooldown, and held majors |
 | `.github/workflow-pins.json` | each action's minimum version, and the jobs pinned whole (the collector's `collect`) |
 | `docs/DELIVERY.md` | how a merge deploys, rollback, the backup prerequisite, held updates |

@@ -1,0 +1,15 @@
+{
+  "//": "The commands this repository's toolchains run, each with the packages that may install it. Every tracked lockfile is checked (.github/scripts/commands.mjs, its test, docs/DELIVERY.md): an entry installing one of these from any other package, or installing node, a package manager, a shell, env, git or Python at all, fails CI. npm links each package's bin into node_modules/.bin, first on PATH for every npm script, so such a command would run in place of the real one in a build, a deploy or the collector's run, with no install script. A change here is a reviewed decision: the merge job never merges this file.",
+  "commands": {
+    "camoufox-js": ["camoufox-js"],
+    "esbuild": ["esbuild"],
+    "eslint": ["eslint"],
+    "next": ["next"],
+    "playwright": ["@playwright/test", "playwright"],
+    "rolldown": ["rolldown"],
+    "tsc": ["typescript"],
+    "vite": ["vite"],
+    "vitest": ["vitest"],
+    "wrangler": ["wrangler"]
+  }
+}
