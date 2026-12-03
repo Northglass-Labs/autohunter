@@ -227,6 +227,19 @@ test("the supply-chain job installs the workflows' own checks without scripts an
   assert.ok(runs.some((candidate) => candidate.run === "node .github/scripts/install-scripts.mjs"));
 });
 
+test("the commands check runs with node, as the very next step after the install, pinned exactly", () => {
+  // The bypass review: npm starts every script through `sh` on a PATH with node_modules/.bin first, so a check run inside
+  // an npm script could be blanked by a package installing `sh`. Here the script tests, the commands check among them,
+  // run with node as the very next step after the install, pinned exactly, so nothing skips them (if,
+  // continue-on-error), changes how they run (shell, env) or runs between the two (a uses: step).
+  const steps = job("ci.yml", "supply-chain").steps;
+  const at = steps.findIndex((candidate) => candidate.run === "npm ci --ignore-scripts");
+  assert.ok(at >= 0);
+  assert.deepEqual(steps[at + 1], { name: "Script tests", run: "node --test .github/scripts/*.test.mjs" });
+  const before = steps.slice(0, at).filter((candidate) => typeof candidate.run === "string" && /(^|[\s;&|(])(npm|npx)(\s|$)/.test(candidate.run));
+  assert.deepEqual(before, []);
+});
+
 test("the action-tags job asks GitHub about each action's tag with a read-only token and no cache", () => {
   const tags = job("ci.yml", "action-tags");
   assert.deepEqual(tags.permissions, { contents: "read" });
