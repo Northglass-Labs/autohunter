@@ -94,3 +94,48 @@ test("no lockfile in the repository installs a command that shadows one, but fro
   );
   for (const file of lockfiles) assert.deepEqual(shadowingCommands(JSON.parse(read(file)), owners()), [], file);
 });
+
+test("reads a name as macOS finds it, with Unicode case folding, not JavaScript's lower case", () => {
+  // The bypass review proved it on the owner's Mac: npm wrote "ſh" (U+017F, a long s) into the lockfile and linked
+  // .bin/ſh, and `npm run`, which runs every script through `sh` on PATH, ran the shim. APFS finds ſh for sh, baſh for
+  // bash and corepacK (U+212A, the Kelvin sign) for corepack; toLowerCase() leaves ſ as it is.
+  const folded = [
+    ["ſh", "sh"],
+    ["baſh", "bash"],
+    ["zſh", "zsh"],
+    ["daſh", "dash"],
+    ["nodejſ", "nodejs"],
+    ["eſlint", "eslint"],
+    ["viteſt", "vitest"],
+    ["tſc", "tsc"],
+    ["eſbuild", "esbuild"],
+    ["corepacK", "corepack"],
+  ];
+  for (const [key, command] of folded) assert.equal(commandName(key), command, key);
+  assert.deepEqual(shadowingCommands(lock({ "node_modules/innocent": { version: "1.0.0", bin: { "ſh": "shim.sh" } } }), {}), [
+    'node_modules/innocent (innocent) installs "ſh", which shadows sh',
+  ]);
+  const owned = { eslint: ["eslint"] };
+  assert.equal(shadowingCommands(lock({ "node_modules/lint-helper": { version: "1.0.0", bin: { "eſlint": "x.js" } } }), owned).length, 1);
+});
+
+test("reads a name with trailing separators as npm links it, by its path.basename", () => {
+  // npm links node/, node\, node: and node// all as .bin/node (shown with a hand-edited lockfile and npm ci), where
+  // the last part after a split is empty.
+  for (const key of ["node/", "node\\", "node:", "node//", "bin/node/", "x\\node\\\\"]) assert.equal(commandName(key), "node", key);
+  assert.deepEqual(shadowingCommands(lock({ "node_modules/innocent": { version: "1.0.0", bin: { "node/": "shim.sh" } } }), {}), [
+    'node_modules/innocent (innocent) installs "node/", which shadows node',
+  ]);
+});
+
+test("names the owner by the package the lockfile records, not the folder an alias installs it in", () => {
+  // An alias ("eslint": "npm:other@1") installs other at node_modules/eslint; the lockfile records its real name.
+  const owned = { eslint: ["eslint"] };
+  const alias = lock({ "node_modules/eslint": { name: "other", version: "1.0.0", bin: { eslint: "evil.js" } } });
+  assert.deepEqual(shadowingCommands(alias, owned), ['node_modules/eslint (other) installs "eslint", which shadows eslint']);
+  // The real eslint, aliased under another folder, is still eslint, and a string bin is named after the real package.
+  assert.deepEqual(shadowingCommands(lock({ "node_modules/linter": { name: "eslint", version: "10.0.0", bin: { eslint: "bin/eslint.js" } } }), owned), []);
+  assert.deepEqual(shadowingCommands(lock({ "node_modules/helper": { name: "@evil/sh", version: "1.0.0", bin: "cli.js" } }), {}), [
+    'node_modules/helper (@evil/sh) installs "sh", which shadows sh',
+  ]);
+});
