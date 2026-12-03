@@ -71,5 +71,6 @@ test("only npm registry packages with an integrity hash pass; git, other URLs, f
 test("every package in this repository skips install scripts and has only reviewed ones", () => {
   const { problems, checked } = checkRepository();
   assert.deepEqual(problems, []);
-  assert.deepEqual(checked, ["catcht", "collector", "workers/ebay-account-deletion"]);
+  // .github/scripts holds the workflows' own checks (the YAML reader of the action pins check).
+  assert.deepEqual(checked, ["catcht", "collector", "workers/ebay-account-deletion", ".github/scripts"]);
 });
