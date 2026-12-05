@@ -1,6 +1,46 @@
 # AutoHunter status
 
-## 2026-12-03: commands packages install (branch `chore/bin-shadowing`, in review)
+## Where things stand (2026-12-05)
+
+Verified on 2026-12-05 against `main`, GitHub and the live origin.
+
+**Live.** `https://autohunter.northglass.io` serves `main` at `f5cd384` (#56): `GET /api/health`
+answers `{"ok":true,"commit":"f5cd384d8103"}` and `/api/health/sources` answers 200. A merge to
+`main` deploys the web app (`docs/DELIVERY.md`). The scheduled collector (`collector.yml`) is
+green on its latest runs, and the daily Audit workflow is green.
+
+**Recently merged.** #56 the public `/api/health` revision probe; #55 `minimatch` 11.0.10 for the
+2026-12-04 advisory; #53 the check that refuses packages installing commands that shadow `node` or a
+toolchain; #47 the merge job, checked action pins and daily Dependabot; #46 the collector
+environment; #43 the full dependency update. The `main` ruleset is active with the six required
+checks (`docs/DELIVERY.md`, "The `main` ruleset"). No open Dependabot alert.
+
+**Open, and whose it is.**
+- Owner: put the five collector secrets into the `collector` environment and delete the five
+  repository-level copies. The environment exists (only `main` may deploy to it) and holds no
+  secrets, so the protection is not yet in effect (`docs/DELIVERY.md`, "The collector's secrets").
+- Owner or coordinator: the estate's daily maintenance run is not active yet; it waits on the
+  owner's alert tokens. Updates the merge job holds are labelled `daily-run` and accumulate until it
+  runs. Open now: #50, a `workers/ebay-account-deletion` tooling update, which is always a person's
+  to merge.
+- Owner or coordinator: pull requests #39 (security hardening) and #40 (portable backup candidate)
+  are old (November), open, and both conflict with `main`. Decide whether to rebase or close each one.
+- Open follow-ups from the 2026-12-03 sweep (`docs/STATUS.md`, history below): a tracked lockfile
+  whose name differs from `package-lock.json` only in letter case, and a job- or workflow-level
+  `env` or `defaults` that would change how a check step runs. Each needs a reviewed pull request.
+- Not re-verified since August: rotating the Auto.dev starter key, and confirming the Gmail
+  importer's `gog-authorized-email-v1` run in `catcht.source_runs`. Both are owner or operator
+  items; check before relying on them.
+- Held dependency updates, with dates and reasons, are in `docs/DELIVERY.md` ("Held updates").
+
+Hosting, monitoring and recovery placement is recorded in HomeLab `hosting/autohunter.md`.
+
+## History
+
+Everything below is the dated log. Entries describe their own date, not today. Sections marked "historical"
+no longer describe the current state.
+
+## 2026-12-03: commands packages install (merged as #53, `9e67ac5`)
 
 The bypass review's sweep across the npm repositories: npm links each package's `bin` into
 `node_modules/.bin`, first on `PATH` for every npm script, so a dependency whose only feature is
@@ -41,12 +81,11 @@ tests and the collector's 134):
 - Dependabot daily for every package and the Actions; the web app in small groups.
 - Fixed: cross-spawn 7.1.2 in the web app (critical, development), and ws 8.23.1 under the Worker's
   miniflare (high); the daily audit had been red on both.
-- A `main` ruleset requiring the six checks is proposed in `docs/DELIVERY.md`.
+- A `main` ruleset requiring the six checks was proposed in `docs/DELIVERY.md`; it is now active.
 
-**Next:** review and merge; the coordinator applies the ruleset; `@dependabot rebase` on the open
-web app update so it runs the new CI.
+**Next (historical, done):** review and merge, apply the ruleset, rebase the open web app update.
 
-## 2026-11-28: full dependency update and delivery hardening (pull request 43, in review)
+## 2026-11-28: full dependency update and delivery hardening (pull request 43, merged 2026-11-28 as `a2b27d2`)
 
 **Objective (owner, 2026-11-27):** "merge and improve overall and get it to prod, needs full
 update." Pull request 43 (`chore/full-update`) is that update. It has no database migration.
@@ -94,14 +133,14 @@ now loads camoufox-js and playwright-core, but nothing launches a browser.
 production build; collector 134 tests; Worker `npm run check`; the gate tests (18); both gates in
 every package. CI's database and browser stories run in pull request 43.
 
-**Next (coordinator):** merge pull request 43 only with every check green, then confirm the
+**Next (historical, done; pull request 43 merged):** merge pull request 43 only with every check green, then confirm the
 production deployment of the merge commit, `/login` 200, unauthenticated `/api/collector/config`
 401, `/api/health/sources` 200, and that Dependabot closes alerts 34, 38 and 39. Run the new Audit
 workflow once by hand (GitHub can dispatch it only once it is on `main`) and check that Dependabot
 reports no error for the new `.github/dependabot.yml`. Rollback is Vercel's instant rollback to the
 deployment that served before the merge; promote again afterwards (`docs/DELIVERY.md`).
 
-**Other open pull requests:** this update changes neither 39 nor 40. Pull request 39 needs a rebase
+**Other open pull requests (as of 2026-11-28; 39 and 40 are still open on 2026-12-05):** this update changes neither 39 nor 40. Pull request 39 needs a rebase
 onto it (thirteen files conflict: keep this branch's dependency versions, gates, Dependabot policy
 and pin test, then re-add its own additions), and its ADR numbers clash with pull request 40's.
 Their other prerequisites are kept in the operator's record.
@@ -233,8 +272,7 @@ before a deposit, and privacy. It is linked from the header and the report setti
 
 - `/api/health/sources` answers `200 {"status":"ok"}` in production. It answers 503 "degraded" when
   MarketCheck, Auto.dev, OEM programs or NHTSA goes stale, fails, or stops finding anything.
-- HomeLab Kuma monitor 52 (every 30 minutes, two retries, `email-homelab`) is UP. It is recorded in
-  HomeLab's `hosting/autohunter.md` and `scripts/seeds/autohunter.yaml`.
+- An uptime monitor polls it. Its placement is recorded in HomeLab `hosting/autohunter.md`.
 
 ### Sprint 4 item 2: collector resilience (PR #31, `109c958`)
 
@@ -582,7 +620,7 @@ The new search remains active for future scheduled collections. Buyers should ve
 build sheets, current availability, condition and an itemized total price before pursuing a lead.
 
 The earlier W222 checkpoint below is historical; this section supersedes its $25,000 limits and
-initial four-lead count. Homarr continues to point to the same canonical app.
+initial four-lead count.
 
 ## Completed — W222 value hunt and product polish (2026-09-08)
 
@@ -642,13 +680,7 @@ production and full CI dependency audits report zero vulnerabilities. PR #13 CI 
 Desktop/mobile preset, guide and synthetic email layouts were inspected. This refresh sent no
 email; email delivery was exercised only in local Mailpit tests.
 
-Homarr is complete: a private Home & Apps tile with all three responsive layouts, verified
-database/config backups and restart persistence. Existing tiles are preserved. HomeLab commits
-`d85f2bd` and `f040494` record the change, rollback and icon correction: the app-origin image policy
-blocks external embedding, so the tile uses the byte-identical canonical public repository SVG,
-verified to load in a browser. The dashboard and destination login return 200. Visual inspection
-of the private board remains limited by Homarr login. HomeLab's fleet baseline is recorded in
-`docs/validation-notes/2026-09-08-autohunter-homarr.md` in that repository.
+The private dashboard entry for the app is recorded in HomeLab `hosting/autohunter.md`.
 
 Historical checkpoints below preserve earlier diagnoses. Use the completed checkpoint above for
 the current release state.
@@ -791,7 +823,7 @@ read as failed. Root causes and fixes (ADR-015 addendum):
   TypeScript + production build, 30/30 pgTAP assertions, 12/12 desktop/mobile Playwright stories;
   both production dependency audits report zero vulnerabilities.
 
-## Active objective
+## Active objective (historical, from August 2026; the product has been live since the cutover)
 
 Publish the private vehicle-intelligence product as **AutoHunter**, a Northglass Product, at
 `https://autohunter.northglass.io`. It must provide invited users independent magic-link sessions,
@@ -855,7 +887,7 @@ truthfully.
   authorized messages and accepted one correctly classified market signal without persisting raw
   mailbox content.
 - Added a narrow Hermes schedule for the fixed mailbox-import profile. The predecessor Leasehackr
-  and Mookmobile jobs remain paused and are explicitly named `SUPERSEDED`.
+  and former-name jobs remain paused and are explicitly named `SUPERSEDED`.
 - Made scheduled digest responses aggregate-only. Per-profile identifiers and mail-provider message
   IDs remain in the private report store and can no longer flow into public scheduler logs.
 - Renamed the predecessor Camoufox commands as `legacy:*` migration utilities and made them exit
@@ -885,7 +917,7 @@ truthfully.
   retry kept the store at 165 canonical rows and created no second digest run; both enabled profiles
   were correctly `not_due`.
 - Added permanent canonical-origin redirects for the three predecessor hostnames so historical links
-  move to `autohunter.northglass.io` without preserving the Mookmobile identity.
+  move to `autohunter.northglass.io` without preserving the predecessor's identity.
 - Added a supersession notice to the private predecessor repository, disabled its scheduled
   collector, and archived it. HomeLab now records AutoHunter and ADR-055 as the current production
   boundary.
@@ -930,7 +962,7 @@ truthfully.
   all with source links and 181 with a primary listing photograph, plus per-user matches and
   source-health evidence. Treat these as a dated snapshot and query production before quoting a
   current inventory count.
-- Two green Uptime Kuma monitors watch the canonical origin against the production revision.
+- The canonical origin is monitored against the production revision; see HomeLab `hosting/autohunter.md`.
 - Anonymous `/` redirects to `/login`; the login page returns 200; collector, ingest, and digest
   routes reject missing machine credentials; security headers are present.
 - A browser accessibility audit found no WCAG A/AA violations. One automated contrast check remains
@@ -938,7 +970,10 @@ truthfully.
 - The Gmail bridge and report trigger are independently idempotent. Product data remains in the
   private Postgres schema; mailbox message bodies and identities are not copied into AutoHunter.
 
-## Current operational follow-ups
+## Operational follow-ups as of August 2026 (historical; not re-verified)
+
+Each item below is dated to August 2026. Re-verify before acting on one. The ones still known to be
+open are in "Where things stand (2026-12-05)" at the top.
 
 1. GitHub Actions now owns the daily 10:17 UTC collection cycle. Treat a missing or stale source run
    as an incident; do not re-enable the archived predecessor schedule.
@@ -958,7 +993,7 @@ truthfully.
    Gmail importer on the follow-up list until an operator-observed run records a new
    `gog-authorized-email-v1` row in `catcht.source_runs`.
 
-## Operating boundaries
+## Operating boundaries (still current)
 
 - No direct Leasehackr, Cars.com, CarGurus, TrueCar, AutoTempest, or Autotrader extraction without
   current written permission or a licensed feed.

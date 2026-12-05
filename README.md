@@ -69,7 +69,7 @@ has no CAPTCHA-solving integration.
 
 ```mermaid
 flowchart LR
-  S[Daily scheduler] --> C[Policy-aware collector]
+  SCH[Daily scheduler] --> C[Policy-aware collector]
   C --> MC[MarketCheck inventory]
   C --> AD[Auto.dev inventory]
   C --> OI[OEM incentives]
@@ -78,8 +78,8 @@ flowchart LR
   AD --> N
   OI --> N
   GI --> N
-  N --> S[NHTSA model-year safety enrichment]
-  S --> API
+  N --> NH[NHTSA model-year safety enrichment]
+  NH --> API
   API[Authenticated validation and ingest]
   API --> DB[(Private Postgres schema)]
   U[Invited user] --> A[Supabase magic link]
@@ -109,8 +109,9 @@ email addresses, roles, cookies, or Auth IDs.
 | `.github/workflows/collector.yml` | daily hosted collection with secret-store injection |
 | `.github/workflows/ci.yml` | the release gate: tests, lint, build, database/E2E, Worker, install-script, and audit checks |
 | `.github/workflows/audit.yml` | daily zero-vulnerability audit of all three packages on `main` |
-| `.github/dependabot.yml` | grouped daily dependency updates with a three-day cooldown and dated holds; the merge job merges the web app's passing patch and minor ones (`docs/DELIVERY.md`) |
+| `.github/dependabot.yml` | grouped daily dependency updates with a three-day cooldown and dated holds; the merge job merges the web app's passing patch and minor ones, and labels the rest `daily-run` (`docs/DELIVERY.md`, "Dependabot", which also says the estate's daily run is not active yet) |
 | `docs/DELIVERY.md` | how a merge deploys, how to roll back, the database backup prerequisite, held updates |
+| `docs/adr/README.md` | index of the architecture decisions, with status |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current product/source decision |
 | `docs/adr/013-nhtsa-safety-evidence.md` | bounded official safety-evidence decision |
 | `docs/adr/014-production-cutover-and-scheduler-ownership.md` | production scheduler and compatibility ownership |
@@ -169,6 +170,14 @@ npm run platform:cycle -- --config platform.local.json
 Primary collector variables are `AUTOHUNTER_APP_URL`, `AUTOHUNTER_INGEST_SECRET`,
 `AUTOHUNTER_CRON_SECRET`, `MARKETCHECK_API_KEY`, optional `AUTODEV_API_KEY`, and optional
 `AUTOHUNTER_CONFIG`. Historical `CAR_HUNT_*`/`CATCHT_*` names are read only as migration fallbacks.
+
+The web app answers two public, unauthenticated probes. `GET /api/health` returns
+`{"ok":true,"commit":"<12 characters>"}`, the commit the deployment was built from, and reads no
+database or source. `GET /api/health/sources` returns `200 {"status":"ok"}` or
+`503 {"status":"degraded"}` for the scheduled sources ([`docs/standalone.md`](docs/standalone.md)).
+
+Where the canonical instance is hosted and monitored is recorded in HomeLab `hosting/autohunter.md`
+(a private repository). This repository describes the product, not that placement.
 
 The hosted scheduler invokes the licensed inventory cycle at 10:17 UTC; GitHub often starts it hours
 late. Metered providers declare a per-source cadence (MarketCheck inventory every other day, OEM lease
