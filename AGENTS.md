@@ -126,6 +126,9 @@ searches were deleted by owner decision on 2026-10-11 (ADR-024).
 The `catcht` directory/schema names stay internal. Primary runtime variables and public surfaces use
 AutoHunter; old environment names remain read-only fallbacks during cutover.
 
+Where the canonical instance is hosted, monitored and recovered is owned by HomeLab
+`hosting/autohunter.md` (a private repository); keep deployment placement there, not here.
+
 Production uses Vercel for the web app, Supabase for Auth/Postgres, a Northglass-verified sender,
 Cloudflare DNS, and one daily scheduler. Send one administrator test report before enabling any
 additional recipient.
@@ -156,6 +159,9 @@ additional recipient.
 - Every package audits at zero known vulnerabilities at any level. The only exceptions are dated
   entries in `.github/audit-allowlist.json` for lint and test tools; none may cover a package the
   production build, a deploy or the runtime reaches.
+- Updates the merge job holds are labelled `daily-run` for the estate's daily maintenance run. That
+  run is not active yet (it waits on the owner's alert tokens), so held updates accumulate until it
+  runs; `docs/DELIVERY.md`, "Dependabot", is the canonical statement.
 - Dependabot proposes grouped daily updates after a three-day cooldown. A held update is an
   `ignore` rule in `.github/dependabot.yml` and a row in `docs/DELIVERY.md`, with its date and
   reason.
@@ -198,6 +204,7 @@ it refuses them (`docs/STATUS.md`, 2026-11-02), CI's `database-and-e2e` job is t
 | `.github/workflow-pins.json` | each action's minimum version, and the jobs pinned whole (the collector's `collect`) |
 | `docs/DELIVERY.md` | how a merge deploys, rollback, the backup prerequisite, held updates |
 | `docs/standalone.md` | full deployment and operations runbook for a separate installation |
+| `docs/adr/README.md` | index of every ADR with its status |
 | `docs/adr/012-autohunter-product-and-source-architecture.md` | current architecture decision |
 | `docs/adr/013-nhtsa-safety-evidence.md` | official safety-data boundary |
 | `docs/adr/014-production-cutover-and-scheduler-ownership.md` | production scheduler ownership |
