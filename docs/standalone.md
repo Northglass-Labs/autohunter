@@ -168,6 +168,11 @@ MarketCheck inventory, nine days for OEM lease programs, 48 hours otherwise. An 
 searching but has returned no provider results for seven days is reported as needing attention.
 Reports show only the sources serving the recipient's active offer kinds.
 
+`GET /api/health` is the revision probe. It reads no database or source and is public, uncached
+(`cache-control: no-store`) and answers `200 {"ok":true,"commit":"<12 characters>"}`: the first 12
+characters of the commit the deployment was built from (Vercel's `VERCEL_GIT_COMMIT_SHA`), or
+`null` where that is unknown. The estate's status page compares it with `main`.
+
 `GET /api/health/sources` applies the same rules to the scheduled sources: MarketCheck inventory,
 Auto.dev, OEM lease programs, and NHTSA.
 - While every one of them is healthy, it answers `200 {"status":"ok"}`. Otherwise it answers

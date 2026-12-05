@@ -85,6 +85,9 @@ After the merge, wait until the production deployment of the merge commit is rea
 
 - `/login` answers 200;
 - `/api/collector/config` without credentials answers 401;
+- `/api/health` answers 200 `{"ok":true,"commit":"<12 characters>"}`, and `commit` is the first 12
+  characters of the merge commit: that is the estate's revision probe (`data.commit`), and a
+  different or `null` value means the deployment is not the merge. It reads no database or source;
 - `/api/health/sources` answers 200. A 503 "degraded" means a source is stale or failing; read
   source health before blaming the deployment;
 - Vercel shows no new runtime errors for the deployment.
