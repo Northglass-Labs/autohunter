@@ -11,8 +11,9 @@
 - Vercel no longer builds Dependabot's branches, and no dependency install script runs in Vercel's
   install, CI, the collector or on a workstation (ADR-028)
 - CI fails on a known vulnerability at any level, on an unreviewed install script, and on the eBay
-  Worker's own checks; a daily audit runs on `main`; Dependabot proposes grouped weekly updates
-  after a three-day cooldown and never merges anything
+  Worker's own checks; a daily audit runs on `main`; Dependabot proposes grouped daily updates
+  after a three-day cooldown; a guarded CI job merges only the web app's passing patch and minor
+  ones (ADR-029)
 - documents delivery: a merge to `main` deploys, instant rollback and its caveat, and the verified
   backup every database migration needs first (`docs/DELIVERY.md`)
 - retires the manual-car hunt (ADR-024):
@@ -20,6 +21,8 @@
     transmission option are gone;
   - report emails no longer use manual-verified wording;
   - the report job no longer scans listings for photo work.
+- adds a public `GET /api/health` revision probe that answers `{"ok":true,"commit":"<12 characters>"}`
+  and reads no database or source
 - reports scheduled collection health at `/api/health/sources`, which answers only "ok" or
   "degraded", for an uptime monitor
 - saved searches can be edited in place; their matches return once the next collection confirms

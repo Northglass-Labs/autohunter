@@ -2,7 +2,9 @@
 
 How a change reaches the canonical AutoHunter instance at `https://autohunter.northglass.io`, what
 checks it on the way, and how to undo it. [`standalone.md`](standalone.md) covers setting up a
-separate installation; ADR-028 records why delivery works this way.
+separate installation; ADR-028 records why delivery works this way. Where the canonical instance is
+hosted, monitored and recovered is recorded in HomeLab `hosting/autohunter.md`; this file holds only
+what a change to this repository needs.
 
 ## What deploys what
 
@@ -15,7 +17,7 @@ separate installation; ADR-028 records why delivery works this way.
 
 ## The collector's secrets
 
-The scheduled collector holds five secrets: `AUTOHUNTER_APP_URL`,
+The scheduled collector needs five secrets: `AUTOHUNTER_APP_URL`,
 `AUTOHUNTER_INGEST_SECRET`, `AUTOHUNTER_CRON_SECRET`, `MARKETCHECK_API_KEY`
 and `AUTODEV_API_KEY`.
 
@@ -26,20 +28,18 @@ the owner's credentials. An environment whose deployment branches are limited
 to `main` hands its secrets only to jobs that run from `main`'s own workflow
 files (HomeLab ADR-114). The collect job names the `collector` environment.
 
-Until the secrets move, the job still reads the repository secrets: a job in
-an environment sees both, and an environment secret wins when the names
-match.
+**State on 2026-12-05 (open, and the owner's).** The `collector` environment
+exists and only `main` may deploy to it. It holds no secrets yet, and the five
+repository-level secrets still exist, so the collect job still reads the
+repository copies: a job in an environment sees both, and an environment
+secret wins when the names match. The protection is therefore not in effect
+until the owner completes the steps below. Check the current state, names only,
+with `gh api repos/Northglass-Labs/autohunter/environments/collector/secrets`
+and `gh secret list -R Northglass-Labs/autohunter`.
 
-**The owner's steps, once.** In Terminal:
+**The owner's remaining steps.** In Terminal:
 
-1. Create the environment with a rule that only `main` may use it:
-
-   ```sh
-   gh api -X PUT repos/Northglass-Labs/autohunter/environments/collector -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
-   gh api -X POST repos/Northglass-Labs/autohunter/environments/collector/deployment-branch-policies -f name=main -f type=branch
-   ```
-
-2. Set each of the five secrets in the environment, pasting the value when
+1. Set each of the five secrets in the environment, pasting the value when
    asked:
 
    ```sh
@@ -50,22 +50,29 @@ match.
    `gh secret list --env collector -R Northglass-Labs/autohunter`.
    While the repository copies still exist, a missing environment secret
    would be filled from them silently, so a passing run alone proves nothing.
-3. Delete the five repository-level secrets:
+2. Delete the five repository-level secrets:
 
    ```sh
    gh secret delete AUTOHUNTER_APP_URL -R Northglass-Labs/autohunter
    ```
 
    Repeat for the other four.
-4. Run the collector once on `main`:
+3. Run the collector once on `main`:
    `gh workflow run collector.yml --ref main -R Northglass-Labs/autohunter`.
    By default it collects without sending email. Check that it passes. It now
    reads only the environment's copies. If it fails on a missing value, set
-   that one with step 2's command and run it again.
+   that one with step 1's command and run it again.
 
 A run on any other branch is then refused before a runner starts. To see it
 refused once, run `gh workflow run collector.yml --ref <any other branch>`;
 the job fails with "not allowed to deploy to collector" and exposes nothing.
+
+If the environment is ever lost, recreate it with a rule that only `main` may use it:
+
+```sh
+gh api -X PUT repos/Northglass-Labs/autohunter/environments/collector -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/Northglass-Labs/autohunter/environments/collector/deployment-branch-policies -f name=main -f type=branch
+```
 
 ## Merging to main deploys
 
@@ -238,7 +245,9 @@ breaking), it changes no file but `catcht/package.json` and `catcht/package-lock
 is still the commit CI tested. It merges that commit with
 `gh pr merge --squash --match-head-commit`, using its own token. That merge deploys the web app.
 
-**Held for the estate's daily run** (labelled `daily-run`, HomeLab ADR-112), read from
+**Held for the estate's daily run** (labelled `daily-run`, HomeLab ADR-112). That daily maintenance
+run is not active yet: it waits on the owner's alert tokens, so held updates accumulate, open and
+labelled, until it runs (or a person merges them). The hold is read from
 `catcht/package-lock.json` before and after, as data: the build toolchain (Next.js, React,
 TypeScript, Tailwind and PostCSS) and everything inside what it runs (dependencies, optional
 dependencies and peers, resolved as Node resolves them), one reviewed edge apart (`next` loads
@@ -266,15 +275,17 @@ re-pins it (`node .github/scripts/workflow-pins.mjs --print`). The pins file is 
 
 ### The `main` ruleset
 
-A public repository can require the checks on `main`. This ruleset (to apply once, with
-`gh api -X POST repos/Northglass-Labs/autohunter/rulesets --input main-ruleset.json`) requires a
-pull request merged by squash, the six CI checks from GitHub Actions on an up-to-date branch, and
-refuses deleting `main` or force-pushing to it. It names no approvals, so the owner and the merge job
-can merge, and no bypass:
+A ruleset named "main: PR and green CI before production" is active on `main` (checked on
+2026-12-05 with `gh api repos/Northglass-Labs/autohunter/rulesets`). It requires a pull request
+merged by squash, the six CI checks from GitHub Actions on an up-to-date branch, and refuses
+deleting `main` or force-pushing to it. It names no approvals, so the owner and the merge job can
+merge, and it has no bypass actors. This is the shape it was created with. To recreate it, save the
+JSON below as `main-ruleset.json` and run
+`gh api -X POST repos/Northglass-Labs/autohunter/rulesets --input main-ruleset.json`.
 
 ```json
 {
-  "name": "main",
+  "name": "main: PR and green CI before production",
   "target": "branch",
   "enforcement": "active",
   "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
