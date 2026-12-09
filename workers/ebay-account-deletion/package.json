@@ -12,12 +12,12 @@
     "types:check": "wrangler types worker-configuration.d.ts --include-runtime false --check"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.9.2",
-    "@cloudflare/workers-types": "5.20261125.1",
-    "@types/node": "26.6.7",
+    "@cloudflare/vitest-plugin": "1.10.3",
+    "@cloudflare/workers-types": "5.20261203.1",
+    "@types/node": "26.6.11",
     "typescript": "7.0.2",
-    "vitest": "5.1.1",
-    "wrangler": "4.168.0"
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
   },
   "overrides": {
     "miniflare": {
