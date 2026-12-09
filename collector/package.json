@@ -19,7 +19,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "camoufox-js": "0.13.0",
+    "camoufox-js": "0.14.0",
     "fast-xml-parser": "5.12.1",
     "playwright-core": "1.62.1",
     "zipcodes": "^8.0.0"
