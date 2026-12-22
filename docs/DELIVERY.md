@@ -331,7 +331,17 @@ check. `merge-dependabot` is not required: it runs only for Dependabot's web app
 The collector overrides `glob` to `^14.0.6`. `camoufox-js` 0.13.0, the latest, still asks for
 `glob` 13, which carries GHSA-3g3m-2fjr-6pw4 and, through `minimatch` 10, GHSA-g3hv-75wg-m249. Its
 published code never imports either package. Remove the override when `camoufox-js` moves to
-`glob` 14 or the legacy browser path is removed (ADR-024). The web app has no overrides.
+`glob` 14 or the legacy browser path is removed (ADR-024).
+
+The web app overrides two packages that `cheerio` 1.2.0, the latest, still asks for at affected
+versions:
+
+- `parse5` to `^8.1.1`: GHSA-wp8c-jm64-5g84 (high), where two unpaired low surrogates in a page make
+  the parser throw. The app parses pages it does not control, and `source-parser.test.ts` covers it.
+- `css-what` to `^8.1.0`: GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff
+  (moderate), all in selectors, which here are the app's own.
+
+Remove each one when `cheerio` depends on a fixed version by itself.
 
 ### Held updates
 
