@@ -20,4 +20,13 @@ describe("parseVehicleJsonLd", () => {
       transmissionClaim: "6-Speed Manual",
     });
   });
+
+  it("reads a page whose text holds two unpaired low surrogates (GHSA-wp8c-jm64-5g84)", () => {
+    // parse5 7.0.0 to 8.1.0 decoded the pair to a code point past the last one and threw a RangeError.
+    const html = `<p>\uDC00\uDC00</p><script type="application/ld+json">${JSON.stringify({
+      "@type": "Vehicle",
+      name: "2019 Honda Civic Si",
+    })}</script>`;
+    expect(parseVehicleJsonLd(html)).toMatchObject({ title: "2019 Honda Civic Si" });
+  });
 });
