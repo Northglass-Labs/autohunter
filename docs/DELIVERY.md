@@ -253,7 +253,7 @@ TypeScript, Tailwind and PostCSS) and everything inside what it runs (dependenci
 dependencies and peers, resolved as Node resolves them), one reviewed edge apart (`next` loads
 `@playwright/test` only from its Playwright test mode); any indirect update; and any update that adds
 or changes a command a package installs (its `bin`, at any depth). So what merges by
-itself is the web app's own libraries (the Supabase clients, `postgres`, `cheerio`, `resend`, `zod`)
+itself is the web app's own libraries (the Supabase clients, `parse5`, `postgres`, `resend`, `zod`)
 and its test tools, as long as they move nothing held. **Never admitted**, so always a person's:
 the collector's updates (it runs with its secrets from `main`), the Worker's (deployed by hand with
 Wrangler), the workflows' checks' and the Actions'.
@@ -333,15 +333,10 @@ The collector overrides `glob` to `^14.0.6`. `camoufox-js` 0.13.0, the latest, s
 published code never imports either package. Remove the override when `camoufox-js` moves to
 `glob` 14 or the legacy browser path is removed (ADR-024).
 
-The web app overrides two packages that `cheerio` 1.2.0, the latest, still asks for at affected
-versions:
-
-- `parse5` to `^8.1.1`: GHSA-wp8c-jm64-5g84 (high), where two unpaired low surrogates in a page make
-  the parser throw. The app parses pages it does not control, and `source-parser.test.ts` covers it.
-- `css-what` to `^8.1.0`: GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff
-  (moderate), all in selectors, which here are the app's own.
-
-Remove each one when `cheerio` depends on a fixed version by itself.
+The web app has no overrides. It read listing pages with `cheerio` until 2026-12-23. `cheerio` 1.2.0,
+the latest, needs `domutils` 3, which has six advisories (two high, among them GHSA-42h4-gpjh-8xhf)
+and no fixed release, and it cannot run on `domutils` 4, which has the fixes. The app only ever looked
+for one kind of `<script>`, so `source-parser.ts` now asks `parse5`, the parser under `cheerio`, itself.
 
 ### Held updates
 

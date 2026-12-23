@@ -15,6 +15,11 @@ toolchain; #47 the merge job, checked action pins and daily Dependabot; #46 the 
 environment; #43 the full dependency update. The `main` ruleset is active with the six required
 checks (`docs/DELIVERY.md`, "The `main` ruleset"). No open Dependabot alert.
 
+**2026-12-23.** The listing reader (`source-parser.ts`) uses `parse5` directly, and `cheerio` and both
+of the web app's overrides are gone (`docs/DELIVERY.md`, "Overrides"). On 60,000 generated pages it
+returned exactly what the old one did; with SVG or MathML drawings added, the two differ only on
+broken scripts inside a drawing. A page nested 200,000 tags deep takes under a second instead of nine.
+
 **Open, and whose it is.**
 - Owner: put the five collector secrets into the `collector` environment and delete the five
   repository-level copies. The environment exists (only `main` may deploy to it) and holds no

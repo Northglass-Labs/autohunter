@@ -511,7 +511,7 @@ test("reads the web app's own lockfile: the toolchain and what it runs are held;
     assert.equal(heldBetween(real, bumped(`node_modules/${name}`)), `toolchain=${name}\n`, name);
   }
   assert.equal(heldBetween(real, bumped("node_modules/styled-jsx")), "toolchain=styled-jsx (run by the toolchain)\n");
-  for (const name of ["@supabase/supabase-js", "cheerio", "postgres", "resend", "zod", "vitest", "eslint", "@playwright/test"]) {
+  for (const name of ["@supabase/supabase-js", "parse5", "postgres", "resend", "zod", "vitest", "eslint", "@playwright/test"]) {
     assert.equal(heldBetween(real, bumped(`node_modules/${name}`)), "toolchain=\n", name);
   }
   // The bypass review's case, on this lockfile: a vitest patch that adds a package installing a command named node.
