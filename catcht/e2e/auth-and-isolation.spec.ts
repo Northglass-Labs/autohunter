@@ -20,7 +20,7 @@ for (const variant of ["560", "580"] as const) {
     await page.getByLabel("Search name").fill(`S${variant} value ${testInfo.project.name}`);
     await page.getByLabel("ZIP code").fill("10001");
     await page.getByRole("button", { name: /add saved search/i }).click();
-    await expect(page.getByRole("status")).toContainText("now on the radar");
+    await expect(appStatus(page)).toContainText("now on the radar");
     await page.reload();
     const saved = page.locator(".saved-search", { hasText: `S${variant} value ${testInfo.project.name}` });
     await expect(saved).toContainText("sedan");
@@ -60,7 +60,7 @@ test("a password session for an invited address is refused and never claims the 
   await adminPage.getByLabel("Name", { exact: true }).fill(`Probe ${testInfo.project.name}`);
   await adminPage.getByLabel("Email", { exact: true }).fill(email);
   await adminPage.getByRole("button", { name: "Allow magic-link access" }).click();
-  await expect(adminPage.getByRole("status")).toContainText("can now request an AutoHunter magic link");
+  await expect(appStatus(adminPage)).toContainText("can now request an AutoHunter magic link");
 
   // Sign-up auto-confirms, so anyone who knows an invited address can register it with a password
   // and receive a session without access to that inbox (ADR-022).
@@ -265,7 +265,7 @@ test("a member can create a private search and listing cards keep real images an
   await page.getByRole("button", { name: /add saved search/i }).click();
 
   await expect(page.getByText(searchName, { exact: true })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("now on the radar");
+  await expect(appStatus(page)).toContainText("now on the radar");
 });
 
 test("a saved search is edited in place and its matches wait for the collector to re-confirm them", async ({ page, request }, testInfo) => {
@@ -282,7 +282,7 @@ test("a saved search is edited in place and its matches wait for the collector t
   await page.getByLabel("Radius in miles").fill("150");
   await page.getByLabel("Max price").fill("90000");
   await page.getByRole("button", { name: /add saved search/i }).click();
-  await expect(page.getByRole("status")).toContainText("now on the radar");
+  await expect(appStatus(page)).toContainText("now on the radar");
 
   // The collector learns the search's opaque ID from its configuration endpoint.
   const config = await request.get("/api/collector/config", { headers: { authorization: `Bearer ${ingestSecret}` } });
@@ -309,7 +309,7 @@ test("a saved search is edited in place and its matches wait for the collector t
   await expect(page.getByLabel("Max price", { exact: true })).toHaveValue("90000");
   await page.getByLabel("Max price", { exact: true }).fill("88000");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("status")).toContainText(`${name} was updated`);
+  await expect(appStatus(page)).toContainText(`${name} was updated`);
 
   await page.reload();
   await expect(page.locator(".saved-search", { hasText: name })).toContainText("$88,000");
@@ -329,17 +329,17 @@ test("each person chooses how often reports arrive", async ({ page, request }, t
 
   await frequency.getByRole("radio", { name: "Weekly" }).check();
   await page.getByRole("button", { name: "Save report settings" }).click();
-  await expect(page.getByRole("status")).toContainText("Reports will arrive weekly");
+  await expect(appStatus(page)).toContainText("Reports will arrive weekly");
   await page.reload();
   await expect(page.getByRole("radiogroup", { name: "Email me a report" }).getByRole("radio", { name: "Weekly" })).toBeChecked();
 
   await page.getByRole("radiogroup", { name: "Email me a report" }).getByRole("radio", { name: "Paused" }).check();
   await page.getByRole("button", { name: "Save report settings" }).click();
-  await expect(page.getByRole("status")).toContainText("Reports are paused");
+  await expect(appStatus(page)).toContainText("Reports are paused");
 
   await page.getByRole("radiogroup", { name: "Email me a report" }).getByRole("radio", { name: "Daily" }).check();
   await page.getByRole("button", { name: "Save report settings" }).click();
-  await expect(page.getByRole("status")).toContainText("Reports will arrive daily");
+  await expect(appStatus(page)).toContainText("Reports will arrive daily");
 });
 
 test("an admin can invite household members and transfer a starter search", async ({ browser, request }) => {
@@ -353,7 +353,7 @@ test("an admin can invite household members and transfer a starter search", asyn
   await adminPage.getByLabel("Name", { exact: true }).fill("Alex");
   await adminPage.getByLabel("Email", { exact: true }).fill("alex@example.test");
   await adminPage.getByRole("button", { name: "Allow magic-link access" }).click();
-  await expect(adminPage.getByRole("status")).toContainText("can now request an AutoHunter magic link");
+  await expect(appStatus(adminPage)).toContainText("can now request an AutoHunter magic link");
   await expect(adminPage.locator(".person-row", { hasText: "Alex" })).toContainText("Invite pending");
 
   const ownership = adminPage.getByLabel("Owner for Rivian R1S");
@@ -406,6 +406,12 @@ test("report history and report details remain private to their owner", async ({
   await memberContext.close();
 });
 
+// The app's own message. The stories run on the development server, whose indicator ("Rendering...")
+// has the same role since Next.js 16.5, outside the page's main element.
+function appStatus(page: Page) {
+  return page.getByRole("main").getByRole("status");
+}
+
 async function signIn(page: Page, request: APIRequestContext, email: string) {
   await request.delete(`${mailpitUrl}/api/v1/messages`, { data: {} });
   // Local Auth sends one link per address per second (`max_frequency`), and back-to-back stories
@@ -415,7 +421,7 @@ async function signIn(page: Page, request: APIRequestContext, email: string) {
     await page.goto("/login");
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: /email me a sign-in link/i }).click();
-    const status = page.getByRole("status");
+    const status = appStatus(page);
     await expect(status).toContainText(/one-time sign-in link|could not send a sign-in link/);
     if ((await status.textContent())?.includes("one-time sign-in link")) break;
     if (attempt === 3) throw new Error("local Auth kept refusing the sign-in link");
