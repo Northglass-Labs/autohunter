@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 
 export interface ParsedVehicle {
   title: string | null;
@@ -33,11 +33,33 @@ function textValue(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+// The text of each JSON-LD block, in page order. The pages are not ours and can nest tags hundreds
+// of thousands deep, so this keeps its own list of nodes to visit instead of calling itself.
+function jsonLdBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const pending: DefaultTreeAdapterTypes.Node[] = [parse(html)];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (!("childNodes" in node)) continue;
+    const isJsonLd =
+      node.nodeName === "script" &&
+      "attrs" in node &&
+      node.attrs.some(
+        ({ name, value }) => name === "type" && value.toLowerCase() === "application/ld+json",
+      );
+    if (isJsonLd) {
+      blocks.push(node.childNodes.map((child) => ("value" in child ? child.value : "")).join(""));
+      continue;
+    }
+    const children = "content" in node ? node.content.childNodes : node.childNodes;
+    for (let index = children.length - 1; index >= 0; index -= 1) pending.push(children[index]);
+  }
+  return blocks;
+}
+
 export function parseVehicleJsonLd(html: string): ParsedVehicle | null {
-  const $ = cheerio.load(html);
-  for (const element of $("script[type='application/ld+json']").toArray()) {
+  for (const block of jsonLdBlocks(html)) {
     try {
-      const parsed = JSON.parse($(element).text()) as unknown;
+      const parsed = JSON.parse(block) as unknown;
       const vehicle = records(parsed).find((item) => {
         const type = item["@type"];
         return type === "Vehicle" || (Array.isArray(type) && type.includes("Vehicle"));
