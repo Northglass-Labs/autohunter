@@ -626,11 +626,26 @@ test("Dependabot covers every package directory and the Actions, daily, after a 
   }
 });
 
-test("the web app's groups stay small so no description is cut short, the toolchain apart from what merges, majors last", () => {
+test("no group holds another's updates back: npm's majors have none and are not proposed", () => {
+  // While a group's pull request is open, Dependabot counts every package its patterns match as handled, whatever the
+  // size of the update, and proposes none of them in another group. A group for majors waits for a person, and here
+  // it stopped the others (read in Dependabot's own logs, December 23, 2026; the app template's rule since).
+  for (const entry of dependabot.updates) {
+    const where = `${entry["package-ecosystem"]} ${entry.directory}`;
+    if (entry["package-ecosystem"] === "npm") {
+      for (const [name, group] of Object.entries(entry.groups)) assert.deepEqual(group["update-types"], ["minor", "patch"], `${where} ${name}`);
+      // Security updates are not affected: Dependabot applies ignored update types to version updates only.
+      assert.deepEqual(entry.ignore[0], { "dependency-name": "*", "update-types": ["version-update:semver-major"] }, where);
+    } else {
+      assert.deepEqual(entry.groups, { actions: { patterns: ["*"] } }, where);
+      assert.equal(entry.ignore, undefined, where);
+    }
+  }
+});
+
+test("the web app's groups stay small so no description is cut short, the toolchain apart from what merges", () => {
   const npm = update("npm", "/catcht");
-  const groups = Object.entries(npm.groups);
-  assert.deepEqual(groups.at(-1), ["major", { patterns: ["*"], "update-types": ["major"] }]);
-  const minorAndPatch = groups.slice(0, -1);
+  const minorAndPatch = Object.entries(npm.groups);
   for (const [name, group] of minorAndPatch) assert.deepEqual(group["update-types"], ["minor", "patch"], name);
   assert.deepEqual(minorAndPatch.at(-1)[1].patterns, ["*"]);
   // The build toolchain, which the merge job holds, comes in groups of its own, so a held update never holds back one
@@ -644,15 +659,8 @@ test("the web app's groups stay small so no description is cut short, the toolch
   }
   assert.deepEqual([...members.next, ...members.build].sort(), ["@tailwindcss/postcss", "eslint-config-next", "next", "react", "react-dom", "tailwindcss", "typescript"]);
   for (const [name, dependencies] of Object.entries(members)) assert.ok(dependencies.length <= 5, `${name}: ${dependencies.join(", ")}`);
-  assert.ok(npm["open-pull-requests-limit"] > groups.length);
+  assert.ok(npm["open-pull-requests-limit"] > minorAndPatch.length);
   for (const directory of ["/collector", "/workers/ebay-account-deletion", "/.github/scripts"]) {
-    assert.deepEqual(update("npm", directory).groups, {
-      "minor-and-patch": { patterns: ["*"], "update-types": ["minor", "patch"] },
-      major: { patterns: ["*"], "update-types": ["major"] },
-    }, directory);
+    assert.deepEqual(update("npm", directory).groups, { "minor-and-patch": { patterns: ["*"], "update-types": ["minor", "patch"] } }, directory);
   }
-  assert.deepEqual(update("github-actions", "/").groups, {
-    "minor-and-patch": { patterns: ["*"], "update-types": ["minor", "patch"] },
-    major: { patterns: ["*"], "update-types": ["major"] },
-  });
 });

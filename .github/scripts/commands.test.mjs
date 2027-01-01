@@ -76,7 +76,7 @@ test("reads a bin given as a path by the package's own name, and refuses one it 
 
 test("the owners file names each toolchain command this repository runs, with its owners, and none of the others", () => {
   const listed = owners();
-  assert.deepEqual(Object.keys(listed).sort(), ["camoufox-js", "esbuild", "eslint", "next", "playwright", "rolldown", "tsc", "vite", "vitest", "wrangler"]);
+  assert.deepEqual(Object.keys(listed).sort(), ["esbuild", "eslint", "next", "playwright", "rolldown", "tsc", "vite", "vitest", "wrangler"]);
   for (const [command, packages] of Object.entries(listed)) {
     assert.equal(commandName(command), command);
     assert.ok(!SHADOWING.includes(command), `${command}: no package owns it`);

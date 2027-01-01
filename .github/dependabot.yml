@@ -9,8 +9,10 @@
 # main), the Worker's (deployed by hand), the workflows' own checks' and Actions updates always wait
 # for a person. The web app's minor and patch updates come in small groups, at most five of today's
 # dependencies each (a test holds it), the toolchain in groups of its own, so a held update never
-# holds back one that would merge; majors come together. A held update is listed under `ignore`
-# with the date it was decided and why; docs/DELIVERY.md ("Held updates") says when to revisit each.
+# holds back one that would merge. npm's majors are not proposed: a group for them stayed open for a
+# person, and while it did Dependabot proposed nothing new for any other package. A person takes them
+# from a list (docs/DELIVERY.md, "Majors"). A held update is listed under `ignore` with the date it was
+# decided and why; docs/DELIVERY.md ("Held updates") says when to revisit each.
 version: 2
 
 updates:
@@ -43,10 +45,10 @@ updates:
       other:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-      major:
-        patterns: ["*"]
-        update-types: ["major"]
     ignore:
+      # Majors only; security updates still come, whatever their size (docs/DELIVERY.md, "Majors").
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
       # 2026-11-28: postgres 4 rewrites the driver's pool, protocol and socket layers and lets the
       # server type every parameter (dates written to timestamp columns, arrays, sql.array removed).
       # Production reaches the database through Supabase's pooler, which CI's local database does
@@ -76,15 +78,10 @@ updates:
       minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-      major:
-        patterns: ["*"]
-        update-types: ["major"]
     ignore:
-      # 2026-11-28: camoufox-js 0.13.0, the latest, accepts playwright-core <1.63.0 only. Lift this
-      # when camoufox-js accepts a newer one, or when the disabled legacy browser path is removed
-      # (ADR-024).
-      - dependency-name: "playwright-core"
-        versions: [">=1.63.0"]
+      # Majors only; security updates still come, whatever their size (docs/DELIVERY.md, "Majors").
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/workers/ebay-account-deletion"
@@ -99,9 +96,10 @@ updates:
       minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-      major:
-        patterns: ["*"]
-        update-types: ["major"]
+    ignore:
+      # Majors only; security updates still come, whatever their size (docs/DELIVERY.md, "Majors").
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The workflows' own checks (.github/scripts): the YAML reader the action pins check uses.
   - package-ecosystem: "npm"
@@ -117,9 +115,10 @@ updates:
       minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-      major:
-        patterns: ["*"]
-        update-types: ["major"]
+    ignore:
+      # Majors only; security updates still come, whatever their size (docs/DELIVERY.md, "Majors").
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -131,9 +130,5 @@ updates:
       prefix: "ci"
       include: "scope"
     groups:
-      minor-and-patch:
+      actions:
         patterns: ["*"]
-        update-types: ["minor", "patch"]
-      major:
-        patterns: ["*"]
-        update-types: ["major"]

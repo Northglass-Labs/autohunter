@@ -20,14 +20,25 @@ of the web app's overrides are gone (`docs/DELIVERY.md`, "Overrides"). On 60,000
 returned exactly what the old one did; with SVG or MathML drawings added, the two differ only on
 broken scripts inside a drawing. A page nested 200,000 tags deep takes under a second instead of nine.
 
+**2027-01-01: January's security update.**
+- The collector's disabled browser path is gone (ADR-024, amended): 9 packages are left of 70, and none of
+  them has a known advisory. `adm-zip` 0.6.1 had come with that path: five high-severity ones, which only
+  its own repository lists so far, not GitHub's database. `fast-xml-parser` is at 5.12.2.
+- The web app's and the Worker's tools are on fixed releases: `minimatch`, `flatted`, `brace-expansion`,
+  Wrangler 4.173.1, `ws` 8.23.4 and `undici` 8.14.1 (an override until Miniflare asks for it).
+- npm's majors have no Dependabot group any more: its open request had held back every other new update
+  (`docs/DELIVERY.md`, "Majors").
+- Left: `postal-mime` 2.7.6, which `resend` brings, has two medium advisories about reading email
+  (GHSA-jh3p-792r-98gm, GHSA-q8wm-54mj-r36p, listed only in its own repository). The app only sends. They
+  go with the `resend` release that takes `postal-mime` 4.
+
 **Open, and whose it is.**
 - Owner: put the five collector secrets into the `collector` environment and delete the five
   repository-level copies. The environment exists (only `main` may deploy to it) and holds no
   secrets, so the protection is not yet in effect (`docs/DELIVERY.md`, "The collector's secrets").
 - Owner or coordinator: the estate's daily maintenance run is not active yet; it waits on the
   owner's alert tokens. Updates the merge job holds are labelled `daily-run` and accumulate until it
-  runs. Open now: #50, a `workers/ebay-account-deletion` tooling update, which is always a person's
-  to merge.
+  runs.
 - Owner or coordinator: pull requests #39 (security hardening) and #40 (portable backup candidate)
   are old (November), open, and both conflict with `main`. Decide whether to rebase or close each one.
 - Open follow-ups from the 2026-12-03 sweep (`docs/STATUS.md`, history below): a tracked lockfile

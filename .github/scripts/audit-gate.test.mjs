@@ -137,5 +137,5 @@ test("the repository's build, deploy and runtime packages are protected; lint an
   const worker = protectedPackages("workers/ebay-account-deletion");
   for (const name of ["wrangler", "esbuild", "workerd", "typescript", "vitest"]) assert.ok(worker.has(name), name);
   const collector = protectedPackages("collector");
-  for (const name of ["camoufox-js", "glob", "minimatch", "fast-xml-parser"]) assert.ok(collector.has(name), name);
+  for (const name of ["fast-xml-parser", "strnum", "zipcodes"]) assert.ok(collector.has(name), name);
 });

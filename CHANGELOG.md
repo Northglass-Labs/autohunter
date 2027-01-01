@@ -2,6 +2,12 @@
 
 ## Unreleased — AutoHunter
 
+- removes the collector's disabled browser code with `camoufox-js` and `playwright-core` (ADR-024,
+  amended): 9 packages are left of 70, and with the others went every known vulnerability it had;
+  `fast-xml-parser`, which reads the lease feeds, moves to 5.12.2
+- updates the tools that build and test the web app and the eBay Worker to fixed releases
+- Dependabot no longer proposes npm's majors in a group of their own, which held back every other
+  new update (`docs/DELIVERY.md`, "Majors")
 - Sign out ends the session even when Supabase Auth's logout call fails (a 5xx, a 429 or a
   network error); with the updated Supabase client the session cookie would otherwise survive
 - updates every dependency: Next.js 16.4.6, React 19.3.1, the Supabase clients, Resend 6.39,
