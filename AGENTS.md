@@ -33,8 +33,8 @@ invoke due reports. Current adapters are MarketCheck inventory, Auto.dev invento
 incentives, bounded NHTSA model-year safety enrichment, and a read-only GOG importer for the
 dedicated `AutoHunter/Lease Inputs` label.
 Leasehackr scheduled crawling is prohibited; authorized notifications and manual imports are the
-supported inputs. Camoufox is a disabled path left from the original manual-car monitor, which was
-retired on 2026-10-11 (ADR-024); its removal is scheduled.
+supported inputs. The collector has no browser: the code of the original manual-car monitor, retired
+on 2026-10-11, was removed on 2027-01-01 (ADR-024).
 
 ### `catcht/`
 
@@ -200,7 +200,7 @@ it refuses them (`docs/STATUS.md`, 2026-11-02), CI's `database-and-e2e` job is t
 | `.github/scripts/audit-gate.mjs` | zero-known-vulnerability gate and its dated exceptions |
 | `.github/scripts/install-scripts.mjs` | fails on an unreviewed install script |
 | `.github/scripts/commands.mjs`, `.github/command-owners.json` | the commands a package may install, and each toolchain command's owners |
-| `.github/dependabot.yml` | grouped daily updates, cooldown, and held majors |
+| `.github/dependabot.yml` | grouped daily updates, cooldown, and held updates |
 | `.github/workflow-pins.json` | each action's minimum version, and the jobs pinned whole (the collector's `collect`) |
 | `docs/DELIVERY.md` | how a merge deploys, rollback, the backup prerequisite, held updates |
 | `docs/standalone.md` | full deployment and operations runbook for a separate installation |

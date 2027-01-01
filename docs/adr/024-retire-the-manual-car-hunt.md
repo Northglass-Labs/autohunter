@@ -47,6 +47,14 @@ item 5).
    Removing them changes the collector-to-app contract and the schema. That work is scheduled with
    the Sprint 4 data-layer split.
 
+   **Amended 2027-01-01:** the disabled AutoTempest/Camoufox path is removed after all, ahead of the
+   rest: `collect`, `cycle`, `browser`, `autotempest`, `config`, `challenge` and `source-policy`, their
+   tests, and the packages `camoufox-js` and `playwright-core`. Nothing that runs imported them, so
+   neither the contract nor the schema changes. The reason is security: 61 of the collector's 70
+   packages came with that path. Each new advisory in `glob` or `minimatch` blocked every pull request,
+   and `adm-zip` 0.6.1 has five high-severity ones that so far only its own repository lists, so
+   `npm audit` does not show them. The other three items stay as they are.
+
 ## Consequences
 
 - No one can create a manual-transmission search. Restoring one means reversing this ADR and

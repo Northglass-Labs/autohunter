@@ -58,7 +58,7 @@ AutoHunter does not evade bot controls or turn a provider denial into fake cover
 | AutoHunter lease-input label | dealer alerts and user-authorized notifications | read-only GOG Gmail import | optional |
 | Normalized ingest | dealer/partner feeds and manual imports | authenticated server API | supported extension |
 | Leasehackr-derived inputs | signed deals and editorial signals | authorized email or operator import only | no crawler |
-| Legacy manual-car monitor | retired 2026-10-11 (ADR-024) | disabled Camoufox path | removal scheduled |
+| Legacy manual-car monitor | retired 2026-10-11 (ADR-024) | its browser code was removed 2027-01-01 | nothing runs |
 
 Direct scheduled crawling of Leasehackr, Cars.com, CarGurus, TrueCar, or other sources whose terms
 disallow it is intentionally not included. Those sources can enter through a licensed upstream
@@ -103,7 +103,7 @@ email addresses, roles, cookies, or Auth IDs.
 | `catcht/` | Next.js app, Auth integration, private data access, ranking, reports, and email |
 | `catcht/public/brand/` | tested AutoHunter symbol, wordmark, lockup, app-icon, and favicon exports |
 | `catcht/supabase/` | additive migrations, Auth templates, local seed, and pgTAP contracts |
-| `collector/` | licensed/authorized adapters, orchestration, source health, and bounded legacy code |
+| `collector/` | licensed/authorized adapters, orchestration, and source health |
 | `collector/platform.example.json` | portable source policy and example search definitions |
 | `workers/ebay-account-deletion/` | source-controlled Cloudflare callback required by the production eBay application |
 | `.github/workflows/collector.yml` | daily hosted collection with secret-store injection |

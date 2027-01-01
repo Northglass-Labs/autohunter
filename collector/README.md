@@ -110,16 +110,10 @@ The standard cycle is daily. The application, not the scheduler, decides whether
 is due. Run `platform:health` first, then one deliberate `platform:collect`, then one
 `platform:cycle` before enabling an unattended timer.
 
-## Legacy browser code
+## No browser
 
-The `legacy:collect`, `legacy:cycle`, `legacy:health`, and `legacy:browser:install` commands are
-fail-closed migration utilities from the predecessor installation. They are not used by
-`platform:*`, are not authorized coverage, and must not be pointed at a source without written
-permission. Browser collection exits before reading config or launching Camoufox unless the
-operator explicitly sets
-`AUTOHUNTER_LEGACY_BROWSER_AUTHORIZATION=written-source-permission-confirmed`. That attestation is
-not a substitute for permission. The optional Camoufox payload is downloaded only by an explicit
-`npm run legacy:browser:install`; AutoHunter has no CAPTCHA-solving path.
+The collector has no browser and no CAPTCHA-solving path. The browser code of the predecessor
+installation was disabled on 2026-10-11 and removed on 2027-01-01 (ADR-024).
 
 The historical `.catcht/` profile directory is private, gitignored state. Do not publish, copy, or
 deploy it.

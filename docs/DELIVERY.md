@@ -192,8 +192,7 @@ the collector's, the Worker's and `.github/scripts`'), at any depth, installs:
   `git`, `python`, `python3` or `pip`, which no package here owns; or
 - a command one of the toolchains runs, from a package that is not its known owner in
   `.github/command-owners.json`: `next`, `vite`, `tsc` (`typescript`), `rolldown`, `eslint`,
-  `vitest`, `playwright` (`@playwright/test`, `playwright`), `wrangler`, `esbuild` and
-  `camoufox-js`.
+  `vitest`, `playwright` (`@playwright/test`, `playwright`), `wrangler` and `esbuild`.
 
 A name counts as npm links it (its `path.basename`, so `node/` and `node:` are `node`), as macOS
 finds it (Unicode case folding: `Node` and `ſh`, with a long s, are found for `node` and `sh`), and
@@ -233,8 +232,14 @@ deployment. A merge is a deployment, so CI enforces it on every pull request:
 (`.github/scripts`) and the workflows' Actions (HomeLab ADR-112, item 1). A release must be three
 days old before it is proposed; security updates are not delayed. The web app's minor and patch
 updates come in small groups, its build toolchain in groups of its own (`next`, `build`); the other
-packages' come in one group; major versions in another. Vercel does not build these branches, so
-CI is their only check: read the release notes of every major version before merging.
+packages' come in one group, and so do the Actions', majors included. Vercel does not build these
+branches, so CI is their only check.
+
+**Majors.** npm's major versions are not proposed (`ignore`), except for a security fix. They had a
+group of their own until 2027-01-01. While its pull request is open, Dependabot counts every package
+it matches as handled and proposes none of them in another group, so a majors request that waited for
+a person held back all the others. Once a month, list them with `npm outdated` in each package and
+take each on its own branch, with its release notes.
 
 **What merges by itself.** CI's merge job (`merge-dependabot`, the app template's, through
 Pitterpat's and Can We Eat That's ports, ADR-029) merges a pull request only when Dependabot opened
@@ -328,10 +333,9 @@ check. `merge-dependabot` is not required: it runs only for Dependabot's web app
 
 ### Overrides
 
-The collector overrides `glob` to `^14.0.6`. `camoufox-js` 0.13.0, the latest, still asks for
-`glob` 13, which carries GHSA-3g3m-2fjr-6pw4 and, through `minimatch` 10, GHSA-g3hv-75wg-m249. Its
-published code never imports either package. Remove the override when `camoufox-js` moves to
-`glob` 14 or the legacy browser path is removed (ADR-024).
+The collector has none since 2027-01-01. Its one override held `glob` for `camoufox-js`, which went
+with the disabled browser path (ADR-024): 61 of the collector's 70 packages had come with that path,
+and every advisory it had.
 
 The web app has no overrides. It read listing pages with `cheerio` until 2026-12-23. `cheerio` 1.2.0,
 the latest, needs `domutils` 3, which has six advisories (two high, among them GHSA-42h4-gpjh-8xhf)
@@ -345,7 +349,6 @@ for one kind of `<script>`, so `source-parser.ts` now asks `parse5`, the parser 
 | `postgres` 4 (web app) | 2026-11-28 | Version 4 rewrites the driver's pool, protocol and socket layers and lets the server type every parameter, which changes how dates and arrays are written. Production reaches the database through Supabase's pooler, which CI does not exercise. | In its own pull request, with the upgrade guide's parameter check, a test through the pooler, and a verified backup first |
 | `@types/node` 23 and later (web app) | 2026-11-28 | The app runs on Node 22 (`.nvmrc`, `engines`, the Vercel project). | Together with moving the runtime to Node 24; Node 22 reaches end of life on 2027-04-30 |
 | TypeScript 7 (web app) | 2026-11-28 | TypeScript 7 has no classic compiler API (`createProgram` is gone), which Next's build-time type check and typescript-eslint (`<6.1.0`) need. TypeScript 6 is in use. | When Next and typescript-eslint support it |
-| `playwright-core` 1.63 and later (collector) | 2026-11-28 | `camoufox-js` 0.13.0 accepts `playwright-core` below 1.63.0 only. | When `camoufox-js` accepts a newer one, or the legacy path is removed |
 | Supabase CLI 2.113.0 (CI) | 2026-11-28 | 2.117.0 published the local stack's ports on every interface, which `catcht/scripts/local-supabase.mjs` refuses by design; 3.x is a new major. | On a branch whose `database-and-e2e` run proves the loopback guard still passes |
 
-`.github/dependabot.yml` holds the first four as `ignore` rules with the same dates and reasons.
+`.github/dependabot.yml` holds the first three as `ignore` rules with the same dates and reasons.
